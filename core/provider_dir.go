@@ -112,6 +112,21 @@ func loadOnePack(packID, _, metaPath string) (*Pack, error) {
 	return &pack, nil
 }
 
+// LoadPackFromDir 读取并校验单个素材包目录，复用 LoadPacks 的严格校验路径
+// （meta.json 解析、tag/grid/click 配置校验、图片文件存在性、ID 推导）。
+//
+// 编辑器用它做"包体检"与"出题预览"：跑的是与线上完全相同的加载逻辑，
+// 因此体检通过就等价于"这个包能被线上服务加载"。
+func LoadPackFromDir(packID, dir string) (*Pack, error) {
+	if strings.TrimSpace(packID) == "" {
+		return nil, fmt.Errorf("pack ID 不能为空")
+	}
+	if strings.TrimSpace(dir) == "" {
+		return nil, fmt.Errorf("pack 目录不能为空")
+	}
+	return loadOnePack(packID, dir, filepath.Join(dir, "meta.json"))
+}
+
 // --- tag_defs 校验 ---
 
 func validateTagDefs(packID string, defs map[string]TagDef) error {

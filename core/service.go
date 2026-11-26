@@ -156,22 +156,53 @@ type ClickItemPublic struct {
 }
 
 func (s *Service) NewChallenge(kind ChallengeType, ctx VerifyContext) (*ChallengeResponse, error) {
+	resp, _, err := s.NewChallengeDetailed(kind, ctx)
+	return resp, err
+}
+
+// NewChallengeDetailed 与 NewChallenge 相同，但额外返回内部题目数据
+// （正确答案、区域列表等）。仅供编辑器预览这类受信任的进程内调用，
+// HTTP 层绝不可把它暴露给客户端。
+func (s *Service) NewChallengeDetailed(kind ChallengeType, ctx VerifyContext) (*ChallengeResponse, *ChallengeInternal, error) {
+	return s.newChallenge(kind, ctx, s.CurrentDifficulty(), "")
+}
+
+// NewChallengeForPreview 供编辑器预览使用，可以指定难度与标签；
+// diff 为空时使用服务当前难度，tag 为空时随机选择标签。
+func (s *Service) NewChallengeForPreview(
+	kind ChallengeType,
+	diff Difficulty,
+	tag string,
+	ctx VerifyContext,
+) (*ChallengeResponse, *ChallengeInternal, error) {
+	if diff == "" {
+		diff = s.CurrentDifficulty()
+	}
+	return s.newChallenge(kind, ctx, diff, tag)
+}
+
+func (s *Service) newChallenge(
+	kind ChallengeType,
+	ctx VerifyContext,
+	diff Difficulty,
+	tag string,
+) (*ChallengeResponse, *ChallengeInternal, error) {
 	if s.Engine == nil || s.SessionStore == nil || s.AssetStore == nil || s.Renderer == nil {
-		return nil, ErrServiceUninitialized
+		return nil, nil, ErrServiceUninitialized
 	}
 	ctx.Trusted = s.trusted(ctx.IP)
 	if err := s.checkRateLimit(ctx); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	chal, err := s.Engine.GenerateChallenge(kind, s.CurrentDifficulty())
+	chal, err := s.Engine.GenerateChallengeForTag(kind, diff, tag)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	sessionID := RandomHex(16)
 	if sessionID == "" {
-		return nil, fmt.Errorf("生成 session ID 失败")
+		return nil, nil, fmt.Errorf("生成 session ID 失败")
 	}
 
 	now := time.Now()
@@ -179,19 +210,19 @@ func (s *Service) NewChallenge(kind ChallengeType, ctx VerifyContext) (*Challeng
 
 	if s.IPPolicy.Enabled {
 		if ctx.IP == "" {
-			return nil, fmt.Errorf("缺少 IP")
+			return nil, nil, fmt.Errorf("缺少 IP")
 		}
 		// 可信网络不限同 IP 并发会话数。
 		if !ctx.Trusted && s.IPPolicy.MaxActive > 0 {
 			if st, ok := s.SessionStore.(IPSessionTracker); ok {
 				if err := st.ValidateActiveCount(ctx.IP, s.IPPolicy.MaxActive); err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 			}
 		}
 	}
 	if !ctx.Trusted && s.Secure.RequireUserAgent && ctx.UserAgent == "" {
-		return nil, fmt.Errorf("缺少 User-Agent")
+		return nil, nil, fmt.Errorf("缺少 User-Agent")
 	}
 
 	session := ChallengeSession{
@@ -205,20 +236,20 @@ func (s *Service) NewChallenge(kind ChallengeType, ctx VerifyContext) (*Challeng
 		UserAgent:   ctx.UserAgent,
 	}
 	if err := s.SessionStore.Save(session); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	resp, err := s.buildResponse(chal, exp)
 	if err != nil {
 		_ = s.SessionStore.Delete(sessionID)
-		return nil, err
+		return nil, nil, err
 	}
 	if s.Secure.Token.Enabled {
 		if signer, ok := s.SessionStore.(TokenSigner); ok {
 			token, err := signer.SignToken(sessionID, ctx, s.Secure.Token)
 			if err != nil {
 				_ = s.SessionStore.Delete(sessionID)
-				return nil, err
+				return nil, nil, err
 			}
 			resp.Token = token
 		}
@@ -229,7 +260,7 @@ func (s *Service) NewChallenge(kind ChallengeType, ctx VerifyContext) (*Challeng
 	resp.ExpiresAt = exp.Format(time.RFC3339)
 	MetricsInstance.ChallengesGenerated.Add(1)
 	slog.Info("challenge_created", "session_id", sessionID, "type", chal.Type, "tag", chal.Tag)
-	return resp, nil
+	return resp, chal, nil
 }
 
 // GenerateGridImage 生成带编号的单张 Grid WebP 图片，并将其作为临时 asset 保存。

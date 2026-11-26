@@ -245,6 +245,67 @@ curl -X POST "http://localhost:8080/healthz"
 }
 ```
 
+## 素材编辑器
+
+`moetcha editor` 通过独立端口监听（默认 `http://127.0.0.1:8081`），与验证码服务运行在不同进程中。`serve` 不提供这些路由，访问时返回 404。
+
+- 响应格式与验证码接口相同（统一信封）。
+- 设置 `EDITOR_TOKEN` 后，`/api/*` 请求必须携带 `X-Editor-Token`。校验通过时，服务会写入一个 `HttpOnly; SameSite=Strict` 的会话 cookie，供加载图片等无法附加请求头的请求使用。
+- 请求体上限：meta 8 MB；单张图片 `EDITOR_MAX_UPLOAD_MB`（默认 32 MB）。
+- 文件名通过 query 参数（`?name=`）传递。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/overview` | 版本、`packs_dir`、包数、是否要求令牌、上传上限、难度 |
+| GET | `/api/packs` | 包列表（图片数、标签数、悬空标签、结构问题数、更新时间） |
+| POST | `/api/packs` | `{"id":"demo"}` 新建，写入合法的空 `meta.json` |
+| DELETE | `/api/packs/:id` | 删除整个素材包目录 |
+| GET | `/api/packs/:id` | `meta` + 文件清单 + 校验问题 |
+| PUT | `/api/packs/:id/meta` | 保存整份 meta（先校验，失败 422） |
+| POST | `/api/packs/:id/validate` | 只校验，不写入文件 |
+| POST | `/api/packs/:id/inspect` | 素材包检查：用线上加载器加载并建立索引 |
+| POST | `/api/packs/:id/preview` | `{"kind":"grid"｜"click","difficulty":"easy"｜"medium"｜"hard","tag":"可选"}` 真实出一题并返回答案 |
+| GET | `/api/preview/asset/:key` | 预览图（内存资产，TTL 同 `CAPTCHA_TTL`） |
+| POST | `/api/packs/:id/images` | multipart 单文件上传，转 WebP（保留尺寸） |
+| GET | `/api/packs/:id/file?name=&w=&v=` | 取图；`w` 存在时返回缩略图 |
+| GET | `/api/packs/:id/original?name=` | 取景原图（缺失时自动由当前图片生成） |
+| GET | `/api/packs/:id/crop` | `?name=` 返回上次裁剪区域 `{"x","y","size"}`，没有记录时为 `null` |
+| POST | `/api/packs/:id/crop` | `{"name","x","y","size"}` 从原图裁方形并原地覆盖 |
+| POST | `/api/packs/:id/crop/reset` | `{"name"}` 用原图还原 |
+| DELETE | `/api/packs/:id/file?name=` | 删文件；仍被 meta 引用时 409 |
+
+校验失败示例（HTTP 422，`details` 逐条给出可定位的问题）：
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "素材包校验不通过（2 个问题）：Grid 图片「a.webp」至少需要一个标签",
+    "details": [
+      {"scope": "grid_images[0]", "code": "IMAGE_TAGS_EMPTY", "message": "…", "target": {"kind": "grid", "file": "a.webp", "index": 0}}
+    ]
+  },
+  "request_id": "a1b2c3d4",
+  "timestamp": "2026-08-01T12:00:00Z"
+}
+```
+
+编辑器错误码：
+
+| code | HTTP | 含义 |
+| --- | --- | --- |
+| `PACK_NOT_FOUND` | 404 | 素材包不存在 |
+| `PACK_EXISTS` | 409 | 同名素材包已存在 |
+| `VALIDATION_FAILED` | 422 | 校验不通过，`details` 带问题列表 |
+| `BAD_PATH` | 400 | 包 ID / 文件名非法（路径穿越、保留名、非法字符） |
+| `FILE_IN_USE` | 409 | 文件仍被 meta 引用 |
+| `UNSUPPORTED_MEDIA` | 415 | 不是受支持的图片 |
+| `IMAGE_DECODE_FAILED` | 422 | 图片无法解码 |
+| `INVALID_CROP` | 400 | 裁剪矩形越界或尺寸非法 |
+| `PREVIEW_UNAVAILABLE` | 409 | 当前素材不足以生成题目 |
+| `UNAUTHORIZED` | 401 | 缺少或错误的编辑器令牌 |
+
 ## 错误码
 
 所有 4xx/5xx 响应都走统一信封的 `error`。`code` 供程序化处理/i18n，`message` 供人阅读。

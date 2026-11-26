@@ -162,16 +162,51 @@ func TestValidateConfig(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			// 用空白串而非空串：withBaseline 只补零值，空白串能真正走到校验分支。
+			name: "blank packs dir",
+			cfg: Config{
+				HTTPPort: "8080",
+				PacksDir: "   ",
+				Storage:  StorageConfig{Backend: "memory"},
+			},
+			wantErr: true,
+		},
+		{
+			name: "invalid upload limit",
+			cfg: Config{
+				HTTPPort: "8080",
+				Storage:  StorageConfig{Backend: "memory"},
+				Editor:   EditorConfig{MaxUploadMB: -1},
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateConfig(tt.cfg)
+			err := ValidateConfig(withBaseline(tt.cfg))
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateConfig() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
 	}
+}
+
+// withBaseline 补齐与本组用例无关、但校验必需的基线字段，
+// 避免每个用例都要重复写 PACKS_DIR / EDITOR_*。
+// 需要专门断言这些字段的用例显式覆盖即可（空值不会被覆盖）。
+func withBaseline(cfg Config) Config {
+	if cfg.PacksDir == "" {
+		cfg.PacksDir = "./data/packs"
+	}
+	if cfg.Editor.Port == "" {
+		cfg.Editor.Port = "8081"
+	}
+	if cfg.Editor.MaxUploadMB == 0 {
+		cfg.Editor.MaxUploadMB = 32
+	}
+	return cfg
 }
 
 // stubLookup 让下列测试完全不依赖进程环境，保持 hermetic。

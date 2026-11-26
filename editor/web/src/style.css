@@ -1,0 +1,130 @@
+@import "tailwindcss";
+@import "anri-ui/style.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * 设计令牌：primary 粉 / secondary 浅蓝 / tertiary 亮黄，
+ * surface 由 color-mix 派生。
+ *
+ * 不声明字体栈，由浏览器决定。
+ */
+@theme {
+    --color-tertiary: var(--tertiary);
+    --color-primary-muted: var(--primary-muted);
+    --color-primary-container: var(--primary-container);
+}
+
+@layer base {
+    input[type="number"] {
+        appearance: textfield;
+        -moz-appearance: textfield;
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    :root {
+        --primary: #ff8fa3;
+        --on-primary: #ffffff;
+        --primary-container: #ffe4e6;
+        --secondary: #74d2fc;
+        --tertiary: #ffe179;
+        --background: #ffffff;
+        --on-background: #333333;
+        --surface: #fcfcfc;
+        --on-surface: #333333;
+
+        --primary-muted: color-mix(in srgb, var(--primary) 8%, var(--surface));
+        --surface-container: color-mix(in srgb, var(--surface) 96%, var(--on-surface));
+
+        /* 区域标注色板：仅用于画布区域框与分组色点。 */
+        --region-1: #ff8fa3;
+        --region-2: #74d2fc;
+        --region-3: #e0b800;
+        --region-4: #a983f0;
+        --region-5: #34b98a;
+        --region-6: #f08a3c;
+        --region-7: #e05c9a;
+        --region-8: #5b8def;
+    }
+
+    .dark {
+        --primary: #d94b68;
+        --on-primary: #ffffff;
+        --primary-container: #5c1a26;
+        --secondary: #3898c6;
+        --tertiary: #cdae3d;
+        --background: #1c1a1b;
+        --on-background: #f4f0f1;
+        --surface: #262325;
+        --on-surface: #f4f0f1;
+
+        --primary-muted: color-mix(in srgb, var(--primary) 12%, var(--surface));
+        --surface-container: color-mix(in srgb, var(--surface) 94%, var(--on-surface));
+    }
+
+    html {
+        @apply bg-background text-on-background transition-colors duration-300;
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--primary) 90%, transparent) transparent;
+    }
+
+    body {
+        @apply min-h-screen bg-background text-on-background antialiased;
+    }
+}
+
+@supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        @apply rounded-md bg-primary/30;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        @apply bg-primary/50;
+    }
+}
+
+@layer components {
+    .field-label {
+        @apply mb-1.5 block text-xs text-on-background/50;
+    }
+
+    .code-text {
+        @apply tabular-nums text-[11px] text-on-background/45;
+    }
+
+    .empty-state {
+        @apply py-16 text-center text-sm text-on-background/45;
+    }
+}
+
+/* 列表增删的轻微过渡，不做位移/放大。 */
+.list-fade-enter-active,
+.list-fade-leave-active {
+    transition: opacity 0.15s ease-out;
+}
+
+.list-fade-enter-from,
+.list-fade-leave-to {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .list-fade-enter-active,
+    .list-fade-leave-active {
+        transition: none;
+    }
+}

@@ -19,6 +19,8 @@ artifacts/
 *.log
 
 # 本机构建产物与工具目录
+node_modules/
+editor/web/dist/
 *.exe
 *.test
 .claude/

@@ -78,3 +78,8 @@ Desktop.ini
 *.swp
 *.swo
 *~
+
+node_modules
+
+# 编辑器前端产物由 go generate 生成，不提交
+editor/web/dist/

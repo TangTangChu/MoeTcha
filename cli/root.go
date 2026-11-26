@@ -24,6 +24,7 @@ const usageText = `MoeTcha —— 验证码服务
 
 用法：
   moetcha [serve] [选项]        启动服务（默认命令）
+  moetcha editor [选项]         启动本地素材编辑器（独立进程，默认只监听 127.0.0.1）
   moetcha config <子命令>       配置管理
   moetcha gen-key [选项]        生成随机密钥
   moetcha version               显示版本
@@ -33,8 +34,17 @@ serve 选项：
   --env-file <路径>   指定 .env 文件（默认 .env，不存在则忽略）
   --port <端口>       覆盖 HTTP_PORT
   --host <地址>       覆盖 HTTP_HOST
+  --packs-dir <目录>  覆盖 PACKS_DIR
   --log-level <级别>  覆盖 LOG_LEVEL（debug/info/warn/error）
   --console <模式>    运行期控制台：auto（stdin 为终端时启用）/ on / off
+  --set KEY=VALUE     覆盖任意配置项，可重复
+
+editor 选项：
+  --host <地址>       覆盖 EDITOR_HOST（默认 127.0.0.1；非回环地址必须配 EDITOR_TOKEN）
+  --port <端口>       覆盖 EDITOR_PORT（默认 8081；0 表示由系统分配空闲端口）
+  --token <令牌>      覆盖 EDITOR_TOKEN
+  --packs-dir <目录>  覆盖 PACKS_DIR
+  --open              启动后自动打开浏览器
   --set KEY=VALUE     覆盖任意配置项，可重复
 
 运行期命令（serve 运行中，控制台启用时输入）：
@@ -58,6 +68,7 @@ config 子命令：
   moetcha config show --env-file .env
   moetcha config get CAPTCHA_DIFFICULTY
   moetcha config set CAPTCHA_TTL=30s
+  moetcha editor --open
   moetcha gen-key
   moetcha gen-key --format env --name CAPTCHA_TOKEN_SIGNING_KEY
 `
@@ -71,6 +82,8 @@ func Run(args []string) int {
 	switch cmd := args[1]; cmd {
 	case "serve":
 		return runServe(args[2:])
+	case "editor":
+		return runEditor(args[2:])
 	case "config":
 		return runConfig(args[2:])
 	case "gen-key":
@@ -110,7 +123,7 @@ func printVersion() {
 // suggestCommands 返回与输入最接近的已知命令：输入是其前缀，或编辑距离 ≤ 2。
 // 用于「你是不是想输入 …」模糊提示，避免打错一个字母就只甩一屏帮助。
 func suggestCommands(input string) []string {
-	cmds := []string{"serve", "config", "gen-key", "version", "help"}
+	cmds := []string{"serve", "editor", "config", "gen-key", "version", "help"}
 	var hits []string
 	for _, c := range cmds {
 		if strings.HasPrefix(c, input) || levenshtein(input, c) <= 2 {

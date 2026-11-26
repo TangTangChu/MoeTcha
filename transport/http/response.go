@@ -25,6 +25,8 @@ const (
 type apiError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Details 是可选的机器可读明细（如校验问题列表），仅部分端点使用。
+	Details interface{} `json:"details,omitempty"`
 }
 
 // 统一响应信封。所有 JSON 端点都走这个结构：
@@ -49,9 +51,14 @@ func respondOK(c *gin.Context, status int, data interface{}) {
 
 // respondErr 写入失败信封：HTTP status + {ok:false, error:{code,message}, request_id}。
 func respondErr(c *gin.Context, status int, code, message string) {
+	respondErrWithDetails(c, status, code, message, nil)
+}
+
+// respondErrWithDetails 在错误信封里附带机器可读明细（如校验问题列表）。
+func respondErrWithDetails(c *gin.Context, status int, code, message string, details interface{}) {
 	c.JSON(status, apiResponse{
 		OK:        false,
-		Error:     &apiError{Code: code, Message: message},
+		Error:     &apiError{Code: code, Message: message, Details: details},
 		RequestID: requestIDOf(c),
 		Timestamp: nowStamp(),
 	})

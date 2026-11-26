@@ -16,6 +16,21 @@ type Config struct {
 	CORS       CORSConfig
 	IPResolve  IPResolveConfig
 	Render     RenderConfig
+
+	// PacksDir 是素材包根目录，serve 与 editor 共用同一事实来源。
+	PacksDir string
+
+	// Editor 只被 `moetcha editor` 使用；serve 不读取它，也不注册任何编辑器路由。
+	Editor EditorConfig
+}
+
+// EditorConfig 控制本地素材编辑器（`moetcha editor`）的监听与上传限制。
+// 编辑器能改写磁盘上的素材包，因此默认只绑回环地址；绑到非回环时必须提供 Token。
+type EditorConfig struct {
+	Host        string // 监听地址，默认 127.0.0.1
+	Port        string // 监听端口，默认 8081
+	Token       string // 非空时 /api/* 需要 X-Editor-Token
+	MaxUploadMB int    // 单个上传文件的大小上限
 }
 
 // RenderConfig 控制验证码图片的渲染管线与编码质量。
@@ -162,6 +177,15 @@ func parseTokenList(raw string) []string {
 func ValidateConfig(cfg Config) error {
 	if cfg.HTTPPort == "" {
 		return fmt.Errorf("HTTP_PORT 为空")
+	}
+	if strings.TrimSpace(cfg.PacksDir) == "" {
+		return fmt.Errorf("PACKS_DIR 为空")
+	}
+	if strings.TrimSpace(cfg.Editor.Port) == "" {
+		return fmt.Errorf("EDITOR_PORT 为空")
+	}
+	if cfg.Editor.MaxUploadMB <= 0 {
+		return fmt.Errorf("EDITOR_MAX_UPLOAD_MB 必须为正整数")
 	}
 	if cfg.Storage.Backend != "memory" && cfg.Storage.Backend != "sqlite" {
 		return fmt.Errorf("STORAGE_BACKEND 必须为 memory 或 sqlite")

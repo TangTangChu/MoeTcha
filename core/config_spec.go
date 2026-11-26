@@ -230,6 +230,28 @@ var configSpecs = []Spec{
 		Desc: "HTTP 监听地址，留空表示监听所有网络接口",
 	}, func(c *Config) *string { return &c.HTTPHost }),
 
+	// ── 素材包与编辑器 ──
+	specString(Spec{
+		Key: "PACKS_DIR", Section: "素材包与编辑器", Default: "./data/packs",
+		Desc: "素材包根目录，serve 与 editor 共用。每个子目录是一个素材包（内含 meta.json 与图片）",
+	}, func(c *Config) *string { return &c.PacksDir }),
+	specString(Spec{
+		Key: "EDITOR_HOST", Section: "素材包与编辑器", Default: "127.0.0.1",
+		Desc: "moetcha editor 监听地址。编辑器能改写素材包，默认只允许本机访问；改为非回环地址时必须配置 EDITOR_TOKEN，否则拒绝启动",
+	}, func(c *Config) *string { return &c.Editor.Host }),
+	specString(Spec{
+		Key: "EDITOR_PORT", Section: "素材包与编辑器", Default: "8081",
+		Desc: "moetcha editor 监听端口；0 表示由系统分配空闲端口",
+	}, func(c *Config) *string { return &c.Editor.Port }),
+	specString(Spec{
+		Key: "EDITOR_TOKEN", Section: "素材包与编辑器", Default: "", Secret: true,
+		Desc: "编辑器访问令牌。非空时所有编辑器接口都要求 X-Editor-Token；绑非回环地址时必填",
+	}, func(c *Config) *string { return &c.Editor.Token }),
+	specInt(Spec{
+		Key: "EDITOR_MAX_UPLOAD_MB", Section: "素材包与编辑器", Default: "32",
+		Desc: "编辑器单个上传文件的大小上限（MB）",
+	}, func(c *Config) *int { return &c.Editor.MaxUploadMB }),
+
 	// ── 存储 ──
 	specString(Spec{
 		Key: "STORAGE_BACKEND", Section: "存储", Default: "memory",

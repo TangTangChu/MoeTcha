@@ -23,6 +23,7 @@ func runServe(args []string) int {
 	envFile := fs.String("env-file", defaultEnvFile, "指定 .env 文件路径")
 	port := fs.String("port", "", "覆盖 HTTP_PORT")
 	host := fs.String("host", "", "覆盖 HTTP_HOST")
+	packsDir := fs.String("packs-dir", "", "覆盖 PACKS_DIR")
 	logLevel := fs.String("log-level", "", "覆盖 LOG_LEVEL")
 	consoleMode := fs.String("console", "auto", "运行期控制台：auto（stdin 为终端时启用）/ on（强制）/ off（关闭）")
 	var sets multiFlag
@@ -48,6 +49,7 @@ func runServe(args []string) int {
 	}
 	overrides = withOverride(overrides, "HTTP_PORT", *port)
 	overrides = withOverride(overrides, "HTTP_HOST", *host)
+	overrides = withOverride(overrides, "PACKS_DIR", *packsDir)
 	overrides = withOverride(overrides, "LOG_LEVEL", *logLevel)
 
 	cfg, resolved, err := loadConfig(*envFile, flagWasSet(fs, "env-file"), overrides, false)
@@ -66,7 +68,7 @@ func runServe(args []string) int {
 
 func serve(config core.Config, consoleMode string, resolved []core.ResolvedValue) int {
 	provider := &core.DirectoryProvider{
-		BaseDir:      "./data/packs",
+		BaseDir:      config.PacksDir,
 		MetaFileName: "meta.json",
 		Strict:       true,
 	}

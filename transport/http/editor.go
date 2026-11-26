@@ -1,0 +1,549 @@
+package http
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"moetcha/core"
+	"moetcha/editor"
+)
+
+// 编辑器专用错误码。与通用码共用同一信封。
+const (
+	CodePackNotFound       = "PACK_NOT_FOUND"
+	CodePackExists         = "PACK_EXISTS"
+	CodeValidationFailed   = "VALIDATION_FAILED"
+	CodeBadPath            = "BAD_PATH"
+	CodeFileInUse          = "FILE_IN_USE"
+	CodeUnsupportedMedia   = "UNSUPPORTED_MEDIA"
+	CodeImageDecodeFailed  = "IMAGE_DECODE_FAILED"
+	CodeInvalidCrop        = "INVALID_CROP"
+	CodePreviewUnavailable = "PREVIEW_UNAVAILABLE"
+)
+
+// EditorRouterConfig 是编辑器 HTTP 层的依赖集合。
+type EditorRouterConfig struct {
+	Store          *editor.Store
+	Preview        *editor.Preview
+	Assets         fs.FS
+	Token          string
+	Version        string
+	Difficulty     string
+	MaxUploadBytes int64
+}
+
+// EditorRouter 是 `moetcha editor` 的独立 gin 引擎。
+// 它绝不注册验证码端点，也不与 serve 共享连接。
+type EditorRouter struct {
+	Engine *gin.Engine
+	cfg    EditorRouterConfig
+}
+
+const (
+	maxMetaBodyBytes = 8 << 20
+	uploadOverhead   = 1 << 20
+)
+
+// NewEditorRouter 构造编辑器路由。
+func NewEditorRouter(cfg EditorRouterConfig) *EditorRouter {
+	r := gin.New()
+	r.Use(gin.Recovery())
+	r.Use(RequestIDMiddleware())
+	r.Use(editorSecurityHeaders())
+	r.Use(LoggingMiddleware(core.IPResolveConfig{}))
+
+	router := &EditorRouter{Engine: r, cfg: cfg}
+
+	api := r.Group("/api", editorAuthMiddleware(cfg.Token))
+	{
+		api.GET("/overview", router.handleOverview)
+		api.GET("/packs", router.handleListPacks)
+		api.POST("/packs", router.handleCreatePack)
+		api.DELETE("/packs/:id", router.handleDeletePack)
+		api.GET("/packs/:id", router.handleGetPack)
+		api.PUT("/packs/:id/meta", router.handleSaveMeta)
+		api.POST("/packs/:id/validate", router.handleValidatePack)
+		api.POST("/packs/:id/inspect", router.handleInspectPack)
+		api.POST("/packs/:id/preview", router.handlePreview)
+		api.GET("/preview/asset/:key", router.handlePreviewAsset)
+		api.POST("/packs/:id/images", router.handleUploadImage)
+		api.GET("/packs/:id/file", router.handleGetFile)
+		api.GET("/packs/:id/original", router.handleGetOriginal)
+		api.POST("/packs/:id/crop", router.handleCrop)
+		api.GET("/packs/:id/crop", router.handleGetCropState)
+		api.POST("/packs/:id/crop/reset", router.handleResetCrop)
+		api.DELETE("/packs/:id/file", router.handleDeleteFile)
+	}
+
+	// SPA + 静态资源。用 NoRoute 而不是通配路由，避免与 /api 的静态段冲突。
+	r.NoRoute(router.handleStaticOrNotFound)
+	r.NoMethod(func(c *gin.Context) {
+		respondErr(c, http.StatusMethodNotAllowed, CodeMethodNotAllowed, "不支持的请求方法："+c.Request.Method)
+	})
+	r.HandleMethodNotAllowed = true
+	return router
+}
+
+// editorSecurityHeaders 与线上一致的 sniffing/点击劫持防护，但不写 no-store——
+// 编辑器静态资源需要长缓存，缓存头由各 handler 自行设置。
+func editorSecurityHeaders() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		h := c.Writer.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		c.Next()
+	}
+}
+
+// editorTokenCookie 让 <img src> 这类无法自定义请求头的资源请求也能通过鉴权：
+// 前端带着 X-Editor-Token 调用任意接口后，服务端把令牌种进 HttpOnly cookie。
+const editorTokenCookie = "moetcha_editor_token"
+
+// editorAuthMiddleware 在配置了 EDITOR_TOKEN 时校验 X-Editor-Token（或同名 cookie）。
+// 令牌比较用常量时间，避免计时侧信道。
+func editorAuthMiddleware(token string) gin.HandlerFunc {
+	token = strings.TrimSpace(token)
+	return func(c *gin.Context) {
+		if token == "" {
+			c.Next()
+			return
+		}
+		got := strings.TrimSpace(c.GetHeader("X-Editor-Token"))
+		if got == "" {
+			if cookie, err := c.Cookie(editorTokenCookie); err == nil {
+				got = strings.TrimSpace(cookie)
+			}
+		}
+		if got == "" {
+			respondErr(c, http.StatusUnauthorized, CodeUnauthorized, "需要编辑器令牌")
+			c.Abort()
+			return
+		}
+		if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+			c.SetSameSite(http.SameSiteStrictMode)
+			c.SetCookie(editorTokenCookie, "", -1, "/", "", false, true)
+			respondErr(c, http.StatusUnauthorized, CodeUnauthorized, "编辑器令牌无效")
+			c.Abort()
+			return
+		}
+		c.SetSameSite(http.SameSiteStrictMode)
+		c.SetCookie(editorTokenCookie, token, 12*3600, "/", "", false, true)
+		c.Next()
+	}
+}
+
+// respondEditorErr 把 editor 包的领域错误映射成 HTTP 状态 + 错误码。
+func respondEditorErr(c *gin.Context, err error) {
+	var verr *editor.ValidationError
+	switch {
+	case errors.As(err, &verr):
+		respondErrWithDetails(c, http.StatusUnprocessableEntity, CodeValidationFailed, verr.Error(), verr.Issues)
+	case errors.Is(err, editor.ErrNotFound):
+		respondErr(c, http.StatusNotFound, CodePackNotFound, err.Error())
+	case errors.Is(err, editor.ErrExists):
+		respondErr(c, http.StatusConflict, CodePackExists, err.Error())
+	case errors.Is(err, editor.ErrBadPath):
+		respondErr(c, http.StatusBadRequest, CodeBadPath, err.Error())
+	case errors.Is(err, editor.ErrFileInUse):
+		respondErr(c, http.StatusConflict, CodeFileInUse, err.Error())
+	case errors.Is(err, editor.ErrUnsupportedMedia):
+		respondErr(c, http.StatusUnsupportedMediaType, CodeUnsupportedMedia, err.Error())
+	case errors.Is(err, editor.ErrDecode):
+		respondErr(c, http.StatusUnprocessableEntity, CodeImageDecodeFailed, err.Error())
+	case errors.Is(err, editor.ErrTooManyPixels), errors.Is(err, editor.ErrUploadTooLarge):
+		respondErr(c, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, err.Error())
+	case errors.Is(err, editor.ErrInvalidCrop):
+		respondErr(c, http.StatusBadRequest, CodeInvalidCrop, err.Error())
+	default:
+		logInternalError(c, err)
+		respondErr(c, http.StatusInternalServerError, CodeInternal, "内部错误")
+	}
+}
+
+// ───────────────────────── 元信息 ─────────────────────────
+
+func (r *EditorRouter) handleOverview(c *gin.Context) {
+	packs, err := r.cfg.Store.List()
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{
+		"version":        r.cfg.Version,
+		"packs_dir":      r.cfg.Store.Root(),
+		"packs":          len(packs),
+		"token_required": strings.TrimSpace(r.cfg.Token) != "",
+		"max_upload_mb":  r.cfg.MaxUploadBytes / (1 << 20),
+		"difficulty":     r.cfg.Difficulty,
+		"preview":        r.cfg.Preview != nil,
+	})
+}
+
+// ───────────────────────── 素材包 ─────────────────────────
+
+func (r *EditorRouter) handleListPacks(c *gin.Context) {
+	packs, err := r.cfg.Store.List()
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"packs": packs})
+}
+
+func (r *EditorRouter) handleCreatePack(c *gin.Context) {
+	var req struct {
+		ID string `json:"id"`
+	}
+	if !bindJSONBody(c, &req) {
+		return
+	}
+	data, err := r.cfg.Store.Create(strings.TrimSpace(req.ID))
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusCreated, data)
+}
+
+func (r *EditorRouter) handleDeletePack(c *gin.Context) {
+	if err := r.cfg.Store.DeletePack(c.Param("id")); err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"deleted": c.Param("id")})
+}
+
+func (r *EditorRouter) handleGetPack(c *gin.Context) {
+	data, err := r.cfg.Store.Load(c.Param("id"))
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, data)
+}
+
+func (r *EditorRouter) handleSaveMeta(c *gin.Context) {
+	body, err := readBodyLimited(c, maxMetaBodyBytes)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	data, err := r.cfg.Store.SaveMeta(c.Param("id"), body)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, data)
+}
+
+func (r *EditorRouter) handleValidatePack(c *gin.Context) {
+	issues, err := r.cfg.Store.ValidatePack(c.Param("id"))
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"issues": issues, "ok": len(issues) == 0})
+}
+
+func (r *EditorRouter) handleInspectPack(c *gin.Context) {
+	result, err := r.cfg.Store.Inspect(c.Param("id"))
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, result)
+}
+
+// ───────────────────────── 出题预览 ─────────────────────────
+
+func (r *EditorRouter) handlePreview(c *gin.Context) {
+	if r.cfg.Preview == nil {
+		respondErr(c, http.StatusNotFound, CodePreviewUnavailable, "未启用预览")
+		return
+	}
+	var req struct {
+		Kind       string `json:"kind"`
+		Difficulty string `json:"difficulty"`
+		Tag        string `json:"tag"`
+	}
+	if !bindJSONBody(c, &req) {
+		return
+	}
+	result, err := r.cfg.Preview.Generate(c.Param("id"), editor.PreviewOptions{
+		Kind:       req.Kind,
+		Difficulty: req.Difficulty,
+		Tag:        req.Tag,
+	})
+	if err != nil {
+		if errors.Is(err, editor.ErrNotFound) || errors.Is(err, editor.ErrBadPath) {
+			respondEditorErr(c, err)
+			return
+		}
+		respondErr(c, http.StatusConflict, CodePreviewUnavailable, err.Error())
+		return
+	}
+	respondOK(c, http.StatusOK, result)
+}
+
+func (r *EditorRouter) handlePreviewAsset(c *gin.Context) {
+	if r.cfg.Preview == nil {
+		respondErr(c, http.StatusNotFound, CodeNotFound, "预览图不存在")
+		return
+	}
+	asset, ok := r.cfg.Preview.Asset(c.Param("key"))
+	if !ok {
+		respondErr(c, http.StatusNotFound, CodeNotFound, "预览图不存在或已过期")
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Data(http.StatusOK, http.DetectContentType(asset.Bytes), asset.Bytes)
+}
+
+// ───────────────────────── 图片文件 ─────────────────────────
+
+func (r *EditorRouter) handleUploadImage(c *gin.Context) {
+	limit := r.cfg.MaxUploadBytes
+	if limit <= 0 {
+		limit = r.cfg.Store.MaxUploadBytes()
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit+uploadOverhead)
+	fileHeader, err := c.FormFile("file")
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) || strings.Contains(err.Error(), "request body too large") {
+			respondErr(c, http.StatusRequestEntityTooLarge, CodePayloadTooLarge, "上传文件超过大小上限")
+			return
+		}
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "缺少 file 字段或表单无效："+err.Error())
+		return
+	}
+	f, err := fileHeader.Open()
+	if err != nil {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "读取上传文件失败："+err.Error())
+		return
+	}
+	defer f.Close()
+
+	info, err := r.cfg.Store.ImportImage(c.Param("id"), fileHeader.Filename, f)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusCreated, info)
+}
+
+func (r *EditorRouter) handleGetFile(c *gin.Context) {
+	name := strings.TrimSpace(c.Query("name"))
+	if name == "" {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "缺少 name 参数")
+		return
+	}
+	width := 0
+	if raw := strings.TrimSpace(c.Query("w")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			width = parsed
+		}
+	}
+	if width > 0 {
+		data, resized, err := r.cfg.Store.Thumbnail(c.Param("id"), name, width)
+		if err != nil {
+			respondEditorErr(c, err)
+			return
+		}
+		c.Header("Cache-Control", "public, max-age=86400")
+		if resized {
+			c.Data(http.StatusOK, "image/webp", data)
+			return
+		}
+		c.Data(http.StatusOK, http.DetectContentType(data), data)
+		return
+	}
+
+	f, info, err := r.cfg.Store.OpenImage(c.Param("id"), name)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	defer f.Close()
+	c.Header("Cache-Control", "no-cache")
+	c.Header("ETag", fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size()))
+	http.ServeContent(c.Writer, c.Request, info.Name(), info.ModTime(), f)
+}
+
+func (r *EditorRouter) handleGetOriginal(c *gin.Context) {
+	name := strings.TrimSpace(c.Query("name"))
+	if name == "" {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "缺少 name 参数")
+		return
+	}
+	original, err := r.cfg.Store.EnsureOriginal(c.Param("id"), name)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-cache")
+	c.File(original)
+}
+
+type cropRequest struct {
+	Name    string `json:"name"`
+	X       int    `json:"x"`
+	Y       int    `json:"y"`
+	Size    int    `json:"size"`
+	Quality int    `json:"quality"`
+}
+
+func (r *EditorRouter) handleCrop(c *gin.Context) {
+	var req cropRequest
+	if !bindJSONBody(c, &req) {
+		return
+	}
+	info, err := r.cfg.Store.Crop(c.Param("id"), req.Name, req.X, req.Y, req.Size, req.Quality)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, info)
+}
+
+// handleGetCropState 返回某张图上次裁剪的区域；没有记录时 rect 为 null。
+func (r *EditorRouter) handleGetCropState(c *gin.Context) {
+	name := strings.TrimSpace(c.Query("name"))
+	if name == "" {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "缺少 name 参数")
+		return
+	}
+	rect, err := r.cfg.Store.CropState(c.Param("id"), name)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"rect": rect})
+}
+
+func (r *EditorRouter) handleResetCrop(c *gin.Context) {
+	var req struct {
+		Name string `json:"name"`
+	}
+	if !bindJSONBody(c, &req) {
+		return
+	}
+	info, err := r.cfg.Store.ResetCrop(c.Param("id"), req.Name)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, info)
+}
+
+func (r *EditorRouter) handleDeleteFile(c *gin.Context) {
+	name := strings.TrimSpace(c.Query("name"))
+	if name == "" {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "缺少 name 参数")
+		return
+	}
+	if err := r.cfg.Store.DeleteFile(c.Param("id"), name); err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"deleted": name})
+}
+
+// ───────────────────────── 静态资源 / SPA ─────────────────────────
+
+func (r *EditorRouter) handleStaticOrNotFound(c *gin.Context) {
+	if strings.HasPrefix(c.Request.URL.Path, "/api/") || c.Request.URL.Path == "/api" {
+		respondErr(c, http.StatusNotFound, CodeNotFound, "请求的资源不存在："+c.Request.URL.Path)
+		return
+	}
+	if len(c.Request.Method) > 0 && c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+		respondErr(c, http.StatusMethodNotAllowed, CodeMethodNotAllowed, "不支持的请求方法："+c.Request.Method)
+		return
+	}
+	if r.cfg.Assets == nil {
+		c.String(http.StatusNotFound, "编辑器前端资源未打包")
+		return
+	}
+
+	name := strings.TrimPrefix(path.Clean("/"+c.Request.URL.Path), "/")
+	if name == "" {
+		name = "index.html"
+	}
+	if data, ok := readAsset(r.cfg.Assets, name); ok {
+		r.writeAsset(c, name, data)
+		return
+	}
+	// 前端路由（如 /p/P1/tags）回 index.html，交给 vue-router 处理。
+	if data, ok := readAsset(r.cfg.Assets, "index.html"); ok {
+		r.writeAsset(c, "index.html", data)
+		return
+	}
+	c.String(http.StatusNotFound, "编辑器前端资源未打包")
+}
+
+func (r *EditorRouter) writeAsset(c *gin.Context, name string, data []byte) {
+	contentType := mime.TypeByExtension(filepath.Ext(name))
+	if contentType == "" {
+		contentType = http.DetectContentType(data)
+	}
+	if strings.HasPrefix(name, "assets/") {
+		// Vite 产物带内容哈希，可长缓存。
+		c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		c.Header("Cache-Control", "no-cache")
+	}
+	c.Data(http.StatusOK, contentType, data)
+}
+
+// readAsset 从嵌入文件系统读取文件；目录会回退到其中的 index.html。
+func readAsset(assets fs.FS, name string) ([]byte, bool) {
+	if name == "" || name == "." || strings.HasSuffix(name, "/") {
+		return nil, false
+	}
+	f, err := assets.Open(name)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		return nil, false
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil, false
+	}
+	return data, true
+}
+
+// readBodyLimited 读取请求体并限制大小。
+func readBodyLimited(c *gin.Context, limit int64) ([]byte, error) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+	data, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			return nil, fmt.Errorf("%w：请求体超过 %d 字节", editor.ErrUploadTooLarge, limit)
+		}
+		return nil, fmt.Errorf("读取请求体失败：%w", err)
+	}
+	if len(strings.TrimSpace(string(data))) == 0 {
+		return nil, fmt.Errorf("%w：请求体为空", editor.ErrBadPath)
+	}
+	if !json.Valid(data) {
+		return nil, fmt.Errorf("%w：请求体不是合法 JSON", editor.ErrBadPath)
+	}
+	return data, nil
+}

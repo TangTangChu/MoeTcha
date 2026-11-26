@@ -104,16 +104,38 @@ func (e *Engine) GenerateChallenge(kind ChallengeType, diff Difficulty) (*Challe
 	return nil, fmt.Errorf("%w: %s", ErrUnknownChallengeType, kind)
 }
 
+// GenerateChallengeForTag 与 GenerateChallenge 相同；tag 非空时只用该标签生成题目。
+func (e *Engine) GenerateChallengeForTag(kind ChallengeType, diff Difficulty, tag string) (*ChallengeInternal, error) {
+	if tag == "" {
+		return e.GenerateChallenge(kind, diff)
+	}
+	switch kind {
+	case ChallengeGrid:
+		return e.GenerateGridChallengeForTag(diff, tag)
+	case ChallengeClick:
+		return e.GenerateClickChallengeForTag(diff, tag)
+	default:
+		return nil, fmt.Errorf("%w: %s", ErrUnknownChallengeType, kind)
+	}
+}
+
 // --- Grid ---
 
 func (e *Engine) GenerateGridChallenge(diff Difficulty) (*ChallengeInternal, error) {
+	return e.GenerateGridChallengeForTag(diff, "")
+}
+
+// GenerateGridChallengeForTag 生成 Grid 题目。tag 为空时随机选择标签。
+func (e *Engine) GenerateGridChallengeForTag(diff Difficulty, tag string) (*ChallengeInternal, error) {
 	rng := e.newRNG()
 	tags := e.idx.Load().GetAllGridTags()
 	if len(tags) == 0 {
 		return nil, fmt.Errorf("没有可用的 Grid 标签")
 	}
 
-	tag := tags[rng.Intn(len(tags))]
+	if tag == "" {
+		tag = tags[rng.Intn(len(tags))]
+	}
 	cfg := e.idx.Load().GridConfigForTag(tag)
 
 	correctCandidates := e.idx.Load().GetGridImagesByTag(tag)
@@ -318,13 +340,20 @@ func hasAnyTag(tags []string, targetSet map[string]struct{}) bool {
 // --- Click ---
 
 func (e *Engine) GenerateClickChallenge(diff Difficulty) (*ChallengeInternal, error) {
+	return e.GenerateClickChallengeForTag(diff, "")
+}
+
+// GenerateClickChallengeForTag 生成 Click 题目。tag 为空时随机选择标签。
+func (e *Engine) GenerateClickChallengeForTag(diff Difficulty, tag string) (*ChallengeInternal, error) {
 	rng := e.newRNG()
 	tags := e.idx.Load().GetAllClickTags()
 	if len(tags) == 0 {
 		return nil, fmt.Errorf("没有可用的 Click 标签")
 	}
 
-	tag := tags[rng.Intn(len(tags))]
+	if tag == "" {
+		tag = tags[rng.Intn(len(tags))]
+	}
 
 	candidates := e.idx.Load().GetClickImagesByTag(tag)
 	if len(candidates) == 0 {

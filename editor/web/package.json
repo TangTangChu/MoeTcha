@@ -1,0 +1,29 @@
+{
+    "name": "moetcha-editor",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vue-tsc --noEmit && vite build",
+        "typecheck": "vue-tsc --noEmit",
+        "lint": "oxlint src",
+        "preview": "vite preview"
+    },
+    "dependencies": {
+        "@heroicons/vue": "^2.2.0",
+        "anri-ui": "github:TangTangChu/anri-ui#main",
+        "vue": "^3.5.46",
+        "vue-router": "^5.5.1"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4.3.5",
+        "@types/node": "^26.6.6",
+        "@vitejs/plugin-vue": "^6.0.11",
+        "oxlint": "^1.95.0",
+        "prettier": "^3.10.1",
+        "tailwindcss": "^4.3.5",
+        "typescript": "^6.0.3",
+        "vite": "^8.3.8",
+        "vue-tsc": "^3.3.14"
+    }
+}
