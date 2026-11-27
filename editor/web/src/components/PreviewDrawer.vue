@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { AnriAlert, AnriSelect, AnriSelector, AnriSpinner } from "anri-ui";
 import { ArrowPathIcon, XMarkIcon } from "@heroicons/vue/24/outline";
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 
 import { ApiError, api } from "../api/client";
 import type { PreviewResult } from "../api/types";
@@ -10,7 +11,9 @@ import IconButton from "./IconButton.vue";
 
 const model = defineModel<boolean>({ default: false });
 
-const kind = ref<"grid" | "click">("grid");
+const router = useRouter();
+
+const kind = ref<"grid" | "click" | "random">("grid");
 const difficulty = ref<"" | "easy" | "medium" | "hard">("");
 const tag = ref("");
 const showAnswer = ref(true);
@@ -18,10 +21,12 @@ const loading = ref(false);
 const error = ref("");
 const result = ref<PreviewResult | null>(null);
 const natural = ref({ width: 0, height: 0 });
+const now = ref(Date.now());
 
 const kindOptions = [
     { label: "Grid", value: "grid" },
     { label: "Click", value: "click" },
+    { label: "随机", value: "random" },
 ];
 
 const difficultyOptions = [
@@ -33,11 +38,12 @@ const difficultyOptions = [
 
 const tagKeys = computed(() => {
     const keys = new Set<string>();
-    if (kind.value === "grid") {
+    if (kind.value !== "click") {
         for (const image of pack.meta.grid_images) {
             for (const item of image.tags) if (item.trim()) keys.add(item.trim());
         }
-    } else {
+    }
+    if (kind.value !== "grid") {
         for (const image of pack.meta.click_images) {
             for (const region of image.regions) if (region.tag.trim()) keys.add(region.tag.trim());
         }
@@ -61,7 +67,37 @@ const gridColumns = computed(() => {
 
 const answerNumbers = computed(() => new Set(result.value?.grid?.correct_numbers ?? []));
 
+// 预览图与题目同 TTL，expires_at 即资产失效时间。
+const expired = computed(() => {
+    if (!result.value) return false;
+    return new Date(result.value.expires_at).getTime() <= now.value;
+});
+
+const remainingLabel = computed(() => {
+    if (!result.value) return "";
+    const total = Math.floor((new Date(result.value.expires_at).getTime() - now.value) / 1000);
+    if (total <= 0) return "已过期";
+    const min = Math.floor(total / 60);
+    const sec = total % 60;
+    return min > 0 ? `${min}分${String(sec).padStart(2, "0")}秒` : `${sec}秒`;
+});
+
 let requestSeq = 0;
+let ticker = 0;
+
+function startTicker(): void {
+    stopTicker();
+    ticker = window.setInterval(() => {
+        now.value = Date.now();
+    }, 1000);
+}
+
+function stopTicker(): void {
+    if (ticker) {
+        window.clearInterval(ticker);
+        ticker = 0;
+    }
+}
 
 async function generate(): Promise<void> {
     if (!pack.id) return;
@@ -77,6 +113,7 @@ async function generate(): Promise<void> {
         if (seq !== requestSeq) return;
         result.value = data;
         natural.value = { width: 0, height: 0 };
+        now.value = Date.now();
     } catch (err) {
         if (seq !== requestSeq) return;
         result.value = null;
@@ -96,9 +133,20 @@ function regionsForScale() {
     return result.value.click.regions;
 }
 
+// revealSource 关闭抽屉并跳到对应视图，由 ?file= 深链定位并高亮源图。
+function revealSource(view: "grid" | "click", file: string): void {
+    if (!pack.id) return;
+    model.value = false;
+    void router.push({ name: view, params: { id: pack.id }, query: { file } });
+}
+
 watch(model, (open) => {
-    if (open && pack.id) void generate();
-    else if (!open) {
+    if (open && pack.id) {
+        now.value = Date.now();
+        startTicker();
+        void generate();
+    } else if (!open) {
+        stopTicker();
         requestSeq++;
         result.value = null;
         error.value = "";
@@ -106,10 +154,24 @@ watch(model, (open) => {
     }
 });
 
-watch([kind, difficulty, tag], () => {
-    if (tag.value && !tagKeys.value.includes(tag.value)) tag.value = "";
+watch(kind, () => {
+    if (tag.value && !tagKeys.value.includes(tag.value)) {
+        // 标签随题型失效，交给 tag 的 watcher 统一重新生成，避免双重请求。
+        tag.value = "";
+        return;
+    }
     if (model.value) void generate();
 });
+
+watch(difficulty, () => {
+    if (model.value) void generate();
+});
+
+watch(tag, () => {
+    if (model.value) void generate();
+});
+
+onBeforeUnmount(stopTicker);
 </script>
 
 <template>
@@ -183,20 +245,29 @@ watch([kind, difficulty, tag], () => {
 
                 <template v-else-if="result">
                     <p class="text-sm font-medium leading-relaxed">{{ result.question }}</p>
-                    <p class="mt-1 text-[11px] text-on-background/40">
-                        标签 {{ result.tag }} · 到期
-                        {{ new Date(result.expires_at).toLocaleTimeString("zh-CN", { hour12: false }) }}
+                    <p
+                        class="mt-1 text-[11px] text-on-background/40 tabular-nums"
+                        :title="`到期 ${new Date(result.expires_at).toLocaleTimeString('zh-CN', { hour12: false })}`"
+                    >
+                        标签 {{ result.tag }} · {{ expired ? "预览已过期" : `剩余 ${remainingLabel}` }}
                     </p>
+
+                    <AnriAlert v-if="expired" type="warn" title="预览图已失效" class="mt-3">
+                        预览资产已过 TTL，图片可能加载失败，点右上角「换一题」重新生成。
+                    </AnriAlert>
 
                     <div
                         v-if="result.grid"
                         class="mt-3 grid gap-2"
                         :style="{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }"
                     >
-                        <div
+                        <button
                             v-for="(image, index) in result.grid.images"
                             :key="image.asset_key"
-                            class="relative aspect-square overflow-hidden rounded-xl bg-surface-container/60"
+                            type="button"
+                            class="group relative aspect-square overflow-hidden rounded-xl bg-surface-container/60"
+                            :title="`源图 ${image.file}，点击前往编辑`"
+                            @click="revealSource('grid', image.file)"
                         >
                             <img
                                 :src="api.previewAssetUrl(image.asset_key)"
@@ -205,22 +276,33 @@ watch([kind, difficulty, tag], () => {
                             />
                             <span
                                 v-if="showAnswer && answerNumbers.has(index + 1)"
-                                class="absolute inset-0 rounded-xl ring-2 ring-primary"
+                                class="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-primary"
                                 aria-hidden="true"
                             />
                             <span
-                                class="absolute top-1 left-1 rounded-md bg-black/45 px-1.5 text-[10px] text-white"
+                                class="pointer-events-none absolute top-1 left-1 rounded-md bg-black/45 px-1.5 text-[10px] text-white"
                                 :class="{ 'bg-primary text-on-primary': showAnswer && answerNumbers.has(index + 1) }"
                             >
                                 {{ index + 1 }}
                             </span>
-                        </div>
+                            <span
+                                class="pointer-events-none absolute inset-x-1 bottom-1 truncate rounded-md bg-black/55 px-1.5 py-0.5 text-left text-[10px] text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                            >
+                                {{ image.file }}
+                            </span>
+                        </button>
                     </div>
                     <p v-if="result.grid" class="mt-2 text-[11px] text-on-background/50">
                         正确答案：{{ result.grid.correct_numbers.join("、") || "无" }}
                     </p>
 
-                    <div v-if="result.click" class="relative mt-3 overflow-hidden rounded-xl bg-surface-container/60">
+                    <button
+                        v-if="result.click"
+                        type="button"
+                        class="group relative mt-3 block w-full overflow-hidden rounded-xl bg-surface-container/60"
+                        :title="`源图 ${result.click.file}，点击前往编辑`"
+                        @click="revealSource('click', result.click.file)"
+                    >
                         <img
                             :src="api.previewAssetUrl(result.click.asset_key)"
                             alt=""
@@ -231,7 +313,7 @@ watch([kind, difficulty, tag], () => {
                             <span
                                 v-for="(region, index) in regionsForScale()"
                                 :key="index"
-                                class="absolute rounded-md border-2 border-primary"
+                                class="pointer-events-none absolute rounded-md border-2 border-primary"
                                 :class="showAnswer ? 'bg-primary/20' : 'bg-transparent'"
                                 :style="{
                                     left: `${(region.x / natural.width) * 100}%`,
@@ -242,9 +324,9 @@ watch([kind, difficulty, tag], () => {
                                 aria-hidden="true"
                             />
                         </template>
-                    </div>
+                    </button>
                     <p v-if="result.click" class="mt-2 text-[11px] text-on-background/50">
-                        需点击 {{ result.click.required }} 个区域{{
+                        源图 {{ result.click.file }} · 需点击 {{ result.click.required }} 个区域{{
                             showAnswer ? `（共 ${result.click.regions.length} 个匹配区域）` : ""
                         }}
                     </p>

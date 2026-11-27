@@ -130,7 +130,7 @@ export const api = {
 
     preview(
         id: string,
-        options: { kind: "grid" | "click"; difficulty?: string; tag?: string },
+        options: { kind: "grid" | "click" | "random"; difficulty?: string; tag?: string },
     ): Promise<PreviewResult> {
         return request<PreviewResult>(packPath(id, "/preview"), {
             method: "POST",

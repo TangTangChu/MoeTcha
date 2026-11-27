@@ -118,6 +118,8 @@ export interface InspectResult {
 export interface PreviewGridImage {
     asset_key: string;
     image_id: string;
+    /** 源图文件名（meta 中的 file），用于跳转到对应图片 */
+    file: string;
     correct: boolean;
 }
 
@@ -129,6 +131,8 @@ export interface PreviewGrid {
 export interface PreviewClick {
     asset_key: string;
     image_id: string;
+    /** 源图文件名（meta 中的 file），用于跳转到对应图片 */
+    file: string;
     required: number;
     regions: Region[];
 }
