@@ -43,11 +43,32 @@
 
 ## GET /challenge
 
-获取验证码题目。可选查询参数 `type`，值为 `grid` 或 `click`，不传则随机。
+获取验证码题目。全部参数均为可选查询参数：
+
+| 参数 | 说明 |
+| --- | --- |
+| `type` | `grid` / `click`，不传时按其余参数约束下两侧素材的可用性随机选择题型 |
+| `tag` | 单目标出题域：内容标签或作品名（作品作为伪标签参与 Grid 出题） |
+| `work` | 作品域出题，等价于 `tag=作品名`（仅 `type=grid` 支持） |
+| `dimension` | 维度分组名（素材包 `tag_groups` 的组名），把随机出题的标签池限定到该维度；仅在未指定目标参数时可用 |
+| `tags` | 多目标复合出题，逗号分隔，最多 4 个 |
+| `match` | `tags` 的匹配语义：`any`（默认）命中任一目标，`all` 需同时命中全部目标 |
+| `negate` | 反向题：选出/点击**不**命中目标的部分 |
+| `difficulty` | `easy` / `medium` / `hard`，按请求覆盖服务端难度（不影响安全策略） |
+
+参数约束：`tag` / `work` / `tags` 三者互斥；`dimension` 不能与目标参数同用；`work` 与 `match=all` 的多标签组合不支持 `type=click`；`negate` 必须与目标参数搭配使用。取值不合法或约束下没有可用素材时返回 400 `BAD_REQUEST`。
 
 ```bash
-curl "http://localhost:8080/challenge"
+curl "http://localhost:8080/challenge"                             # 随机题型
+curl "http://localhost:8080/challenge?type=grid&tag=紫发"           # 限定出题域（标签或作品名）
+curl "http://localhost:8080/challenge?work=<作品名>"                # 作品域出题
+curl "http://localhost:8080/challenge?tags=紫发,碧瞳&match=all"      # 复合题「紫发且碧瞳」
+curl "http://localhost:8080/challenge?tags=紫发,碧瞳"               # 复合题「紫发或碧瞳」
+curl "http://localhost:8080/challenge?tag=金发&negate=true"         # 反向题「不是金发」
+curl "http://localhost:8080/challenge?dimension=发色"               # 只从发色维度随机出题
 ```
+
+题面文案：单目标题使用 pack 的 `question` 模板；复合题与否定题使用内置模板，例如「请选出所有『紫发』且『碧瞳』的图片」「请选出所有不是『金发』的图片」。否定 Grid 题的正确答案为全部不命中目标的图片，干扰项只从命中目标的图片中选取；否定 Click 题点击全部不命中的区域。
 
 成功响应（`data` 内）：
 
