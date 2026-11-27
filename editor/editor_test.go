@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"bytes"
 	"errors"
 	"image"
 	"image/color"
@@ -281,5 +282,46 @@ func TestSaveMetaRejectsInvalidPack(t *testing.T) {
 	}
 	if len(verr.Issues) == 0 {
 		t.Fatalf("应携带问题明细")
+	}
+}
+
+// TestMetaWorkFieldBackwardCompat 验证作品字段：旧包没有 work 时保存不落盘，
+// 新包的 work 会被清洗（去首尾空白），空值不写入 meta.json。
+func TestMetaWorkFieldBackwardCompat(t *testing.T) {
+	meta, _, err := parseMeta([]byte(`{"pack_name":"x","grid_images":[{"file":"a.webp","tags":["猫"]}],"click_images":[{"file":"b.webp","regions":[{"tag":"猫","x":0,"y":0,"width":1,"height":1}]}]}`))
+	if err != nil {
+		t.Fatalf("parseMeta: %v", err)
+	}
+	if meta.GridImages[0].Work != "" || meta.ClickImages[0].Work != "" {
+		t.Fatalf("旧包的 work 应为空：%+v %+v", meta.GridImages[0], meta.ClickImages[0])
+	}
+	raw, err := marshalMeta(meta, nil)
+	if err != nil {
+		t.Fatalf("marshalMeta: %v", err)
+	}
+	if bytes.Contains(raw, []byte(`"work"`)) {
+		t.Fatalf("空 work 不应写入 meta.json：%s", raw)
+	}
+
+	meta.GridImages[0].Work = "原神"
+	meta.ClickImages[0].Work = "崩坏：星穹铁道"
+	if issues := Validate(meta, "", nil); len(issues) != 0 {
+		t.Fatalf("带 work 的合法 meta 不应有校验问题：%+v", issues)
+	}
+	raw, err = marshalMeta(meta, nil)
+	if err != nil {
+		t.Fatalf("marshalMeta: %v", err)
+	}
+	if !bytes.Contains(raw, []byte(`"work": "原神"`)) || !bytes.Contains(raw, []byte(`"work": "崩坏：星穹铁道"`)) {
+		t.Fatalf("work 未正确落盘：%s", raw)
+	}
+
+	// 带空白 work 的 meta 走解析路径时应被清洗，空 work 落盘时省略。
+	padded, _, err := parseMeta([]byte(`{"pack_name":"x","grid_images":[{"file":"a.webp","tags":["猫"],"work":"  原神  "}]}`))
+	if err != nil {
+		t.Fatalf("parseMeta: %v", err)
+	}
+	if padded.GridImages[0].Work != "原神" {
+		t.Fatalf("work 应被清洗：%q", padded.GridImages[0].Work)
 	}
 }

@@ -23,6 +23,7 @@ type ClickConfig struct {
 type GridImageMeta struct {
 	File string   `json:"file"`
 	Tags []string `json:"tags"`
+	Work string   `json:"work,omitempty"` // 作品来源标注（ACG 原作等）；旧包缺省视为未填
 
 	ID     string `json:"-"`
 	PackID string `json:"-"`
@@ -42,6 +43,7 @@ type Region struct {
 type ClickImageMeta struct {
 	File    string   `json:"file"`
 	Regions []Region `json:"regions"`
+	Work    string   `json:"work,omitempty"` // 作品来源标注（ACG 原作等）；旧包缺省视为未填
 
 	ID     string `json:"-"`
 	PackID string `json:"-"`

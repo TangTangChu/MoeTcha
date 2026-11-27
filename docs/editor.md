@@ -44,7 +44,7 @@ moetcha editor --port 0       # 由系统分配空闲端口
 - 裁剪从源图的取景原图裁出方形，写入目标文件。目标与源图为同一文件时原位重新取景；指定其它文件名时派生出新素材，源图保持不变，一张图可以派生多张子图。完整原图保存在 `<包>/.moetcha-editor/grid-originals/<stem>.webp`，重新取景与还原都以该文件为来源；原图缓存丢失时按当前图片自动重建，已保存的裁剪图不受影响。
 - 删除素材包会连同整个目录一起删除，且无法恢复。
 - 仍被 `meta.json` 引用的图片不能单独删除。
-- `meta.json` 的字段包括 `pack_name`、`author`、`version`、`description`、`tag_defs`、`grid`、`click`、`grid_images`、`click_images` 与 `extra`；`extra` 及未知顶层字段在保存时原样保留。
+- `meta.json` 的字段包括 `pack_name`、`author`、`version`、`description`、`tag_defs`、`grid`、`click`、`grid_images`、`click_images` 与 `extra`；`extra` 及未知顶层字段在保存时原样保留。`grid_images` 与 `click_images` 的每个条目可含 `work` 字段（作品来源标注，可省略）；旧素材包没有该字段时视为未填，未填的图片保存时不写入 `work`。
 
 ## 排障
 

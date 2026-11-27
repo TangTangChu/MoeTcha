@@ -81,6 +81,7 @@ func (m *Meta) Normalize() {
 		m.GridImages = []core.GridImageMeta{}
 	}
 	for i := range m.GridImages {
+		m.GridImages[i].Work = strings.TrimSpace(m.GridImages[i].Work)
 		if m.GridImages[i].Tags == nil {
 			m.GridImages[i].Tags = []string{}
 		}
@@ -91,6 +92,7 @@ func (m *Meta) Normalize() {
 	}
 	for i := range m.ClickImages {
 		img := &m.ClickImages[i]
+		img.Work = strings.TrimSpace(img.Work)
 		if img.Regions == nil {
 			img.Regions = []core.Region{}
 		}
