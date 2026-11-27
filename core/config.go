@@ -40,6 +40,7 @@ type RenderConfig struct {
 	NoiseEnabled bool
 	NoiseDensity float64
 	NoiseSeed    int64
+	NoiseStyle   string // color（默认）或 mono；mono 灰度噪声不破坏发色/瞳色等色彩判别
 	Quality      int
 }
 
@@ -212,6 +213,9 @@ func ValidateConfig(cfg Config) error {
 	if cfg.Render.NoiseEnabled {
 		if cfg.Render.NoiseDensity < 0 || cfg.Render.NoiseDensity > 0.2 {
 			return fmt.Errorf("RENDER_NOISE_DENSITY 必须在 0~0.2")
+		}
+		if cfg.Render.NoiseStyle != "" && cfg.Render.NoiseStyle != "color" && cfg.Render.NoiseStyle != "mono" {
+			return fmt.Errorf("RENDER_NOISE_STYLE 必须为 color 或 mono")
 		}
 	}
 	if cfg.Render.Quality < 0 || cfg.Render.Quality > 100 {

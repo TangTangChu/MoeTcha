@@ -8,9 +8,19 @@ import (
 	"time"
 )
 
+// 噪声颜色样式。
+const (
+	// NoiseStyleColor 随机彩色像素点（默认）。
+	NoiseStyleColor = "color"
+	// NoiseStyleMono 灰度像素点：不破坏色相判断，适合以发色/瞳色等
+	// 色彩属性为判别依据的验证码，同时仍能干扰 OCR 的二值化。
+	NoiseStyleMono = "mono"
+)
+
 type NoiseObfuscator struct {
 	Density float64
 	Seed    int64
+	Style   string // NoiseStyleColor（空值视为 color）或 NoiseStyleMono
 }
 
 func (n NoiseObfuscator) Apply(img image.Image) (image.Image, error) {
@@ -28,6 +38,7 @@ func (n NoiseObfuscator) Apply(img image.Image) (image.Image, error) {
 		seed = time.Now().UnixNano()
 	}
 	rng := rand.New(rand.NewSource(seed))
+	mono := n.Style == NoiseStyleMono
 
 	b := img.Bounds()
 	out := image.NewRGBA(b)
@@ -44,6 +55,11 @@ func (n NoiseObfuscator) Apply(img image.Image) (image.Image, error) {
 	for i := 0; i < points; i++ {
 		x := b.Min.X + rng.Intn(b.Dx())
 		y := b.Min.Y + rng.Intn(b.Dy())
+		if mono {
+			v := uint8(rng.Intn(256))
+			out.Set(x, y, color.RGBA{R: v, G: v, B: v, A: 255})
+			continue
+		}
 		c := color.RGBA{R: uint8(rng.Intn(256)), G: uint8(rng.Intn(256)), B: uint8(rng.Intn(256)), A: 255}
 		out.Set(x, y, c)
 	}

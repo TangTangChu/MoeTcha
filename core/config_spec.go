@@ -465,6 +465,11 @@ var configSpecs = []Spec{
 		Key: "RENDER_NOISE_SEED", Section: "图像渲染", Default: "0",
 		Desc: "噪声随机种子，0 表示每张图随机（推荐）。非零值会产生固定噪声图样，仅用于调试/复现",
 	}, func(c *Config) *int64 { return &c.Render.NoiseSeed }),
+	specEnum(Spec{
+		Key: "RENDER_NOISE_STYLE", Section: "图像渲染", Default: "color",
+		Desc: "噪声颜色样式，color 为随机彩色像素点，mono 为灰度像素点。灰度不干扰发色、瞳色等颜色判断，适合以颜色属性出题的验证码",
+		Enum: []string{"color", "mono"},
+	}, func(c *Config) *string { return &c.Render.NoiseStyle }),
 	specInt(Spec{
 		Key: "RENDER_QUALITY", Section: "图像渲染", Default: "80",
 		Desc: "/challenge 响应图的 WebP 编码质量（1~100）。0 表示默认 80。调高可提升清晰度但增大体积",
