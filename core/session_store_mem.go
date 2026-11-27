@@ -15,6 +15,7 @@ type MemorySessionStore struct {
 	mu        sync.Mutex
 	sessions  map[string]ChallengeSession
 	clock     func() time.Time
+	lastSweep time.Time
 	byIP      map[string]map[string]struct{}
 	attempts  map[string][]time.Time
 	results   map[string][]attemptResult
@@ -52,6 +53,7 @@ func (s *MemorySessionStore) Save(session ChallengeSession) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.sweepLocked()
 	s.sessions[session.ID] = session
 	if session.IP != "" {
 		set, ok := s.byIP[session.IP]
@@ -62,6 +64,30 @@ func (s *MemorySessionStore) Save(session ChallengeSession) error {
 		set[session.ID] = struct{}{}
 	}
 	return nil
+}
+
+// sweepLocked 删除已过期或次数用尽的 session 及其 IP 索引。
+// 过期 session 只在再次访问时才被 getLocked 清理，编辑器预览这类
+// 只创建不校验的场景永远不会触发访问，不主动清扫会让内存持续增长。
+func (s *MemorySessionStore) sweepLocked() {
+	now := s.clock()
+	if now.Sub(s.lastSweep) < memoryStoreSweepInterval {
+		return
+	}
+	s.lastSweep = now
+	for id, ss := range s.sessions {
+		expired := !ss.ExpiresAt.IsZero() && now.After(ss.ExpiresAt)
+		exhausted := ss.MaxAttempts > 0 && ss.Attempts >= ss.MaxAttempts
+		if expired || exhausted {
+			s.deleteLocked(id)
+			delete(s.sessions, id)
+		}
+	}
+	for id, exp := range s.spent {
+		if now.After(exp) {
+			delete(s.spent, id)
+		}
+	}
 }
 
 func (s *MemorySessionStore) Get(id string) (ChallengeSession, bool) {
