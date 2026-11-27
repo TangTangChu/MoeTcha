@@ -118,10 +118,15 @@ func NewRenderer(cfg RenderConfig) *Renderer {
 	if !cfg.NoiseEnabled || cfg.NoiseDensity <= 0 {
 		return &Renderer{Pipeline: render.NewPipeline()}
 	}
+	style := cfg.NoiseStyle
+	if style == "" {
+		style = render.NoiseStyleColor
+	}
 	return &Renderer{
 		Pipeline: render.NewPipeline(render.NoiseObfuscator{
 			Density: cfg.NoiseDensity,
 			Seed:    cfg.NoiseSeed,
+			Style:   style,
 		}),
 	}
 }
@@ -156,15 +161,14 @@ type ClickItemPublic struct {
 }
 
 func (s *Service) NewChallenge(kind ChallengeType, ctx VerifyContext) (*ChallengeResponse, error) {
-	resp, _, err := s.NewChallengeDetailed(kind, ctx)
-	return resp, err
+	return s.NewChallengeWithSpec(ChallengeSpec{Kind: kind}, ctx)
 }
 
 // NewChallengeDetailed 与 NewChallenge 相同，但额外返回内部题目数据
 // （正确答案、区域列表等）。仅供编辑器预览这类受信任的进程内调用，
 // HTTP 层绝不可把它暴露给客户端。
 func (s *Service) NewChallengeDetailed(kind ChallengeType, ctx VerifyContext) (*ChallengeResponse, *ChallengeInternal, error) {
-	return s.newChallenge(kind, ctx, s.CurrentDifficulty(), "")
+	return s.NewChallengeDetailedWithSpec(ChallengeSpec{Kind: kind}, ctx)
 }
 
 // NewChallengeForPreview 供编辑器预览使用，可以指定难度与标签；
@@ -175,17 +179,25 @@ func (s *Service) NewChallengeForPreview(
 	tag string,
 	ctx VerifyContext,
 ) (*ChallengeResponse, *ChallengeInternal, error) {
-	if diff == "" {
-		diff = s.CurrentDifficulty()
+	return s.NewChallengeDetailedWithSpec(ChallengeSpec{Kind: kind, Difficulty: diff, Tag: tag}, ctx)
+}
+
+// NewChallengeWithSpec 按出题约束创建验证码会话；Difficulty 为空时回落当前难度。
+func (s *Service) NewChallengeWithSpec(spec ChallengeSpec, ctx VerifyContext) (*ChallengeResponse, error) {
+	resp, _, err := s.NewChallengeDetailedWithSpec(spec, ctx)
+	return resp, err
+}
+
+func (s *Service) NewChallengeDetailedWithSpec(spec ChallengeSpec, ctx VerifyContext) (*ChallengeResponse, *ChallengeInternal, error) {
+	if spec.Difficulty == "" {
+		spec.Difficulty = s.CurrentDifficulty()
 	}
-	return s.newChallenge(kind, ctx, diff, tag)
+	return s.newChallenge(spec, ctx)
 }
 
 func (s *Service) newChallenge(
-	kind ChallengeType,
+	spec ChallengeSpec,
 	ctx VerifyContext,
-	diff Difficulty,
-	tag string,
 ) (*ChallengeResponse, *ChallengeInternal, error) {
 	if s.Engine == nil || s.SessionStore == nil || s.AssetStore == nil || s.Renderer == nil {
 		return nil, nil, ErrServiceUninitialized
@@ -195,7 +207,7 @@ func (s *Service) newChallenge(
 		return nil, nil, err
 	}
 
-	chal, err := s.Engine.GenerateChallengeForTag(kind, diff, tag)
+	chal, err := s.Engine.GenerateChallengeWithSpec(spec)
 	if err != nil {
 		return nil, nil, err
 	}
