@@ -13,7 +13,7 @@ importers:
         version: 2.2.0(vue@3.5.46(typescript@6.0.3))
       anri-ui:
         specifier: github:TangTangChu/anri-ui#main
-        version: git+ssh://git@github.com/TangTangChu/anri-ui.git#cac3ac28c66a4ba76b90b8d95105242e71f32a0d(confbox@0.3.2)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.19)(tailwindcss@4.3.5)(unplugin@3.7.0(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)))(vue-router@5.5.1(@vue/compiler-sfc@3.5.46)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))
+        version: https://codeload.github.com/TangTangChu/anri-ui/tar.gz/f8ecc3045234122110a88bec14c25fe75839a694(confbox@0.3.2)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.19)(tailwindcss@4.3.5)(unplugin@3.7.0(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)))(vue-router@5.5.1(@vue/compiler-sfc@3.5.46)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3))
       vue:
         specifier: ^3.5.46
         version: 3.5.46(typescript@6.0.3)
@@ -577,8 +577,8 @@ packages:
   alien-signals@3.2.1:
     resolution: {integrity: sha512-I8FjmltrfnDFoZedi5CG8DghVYNhzb/Ijluz7tCSJH0xpd0484Kowhbb1XDYOxfJpU1p5wnM2X54dA+IfGyD1g==}
 
-  anri-ui@git+ssh://git@github.com/TangTangChu/anri-ui.git#cac3ac28c66a4ba76b90b8d95105242e71f32a0d:
-    resolution: {commit: cac3ac28c66a4ba76b90b8d95105242e71f32a0d, repo: git@github.com:TangTangChu/anri-ui.git, type: git}
+  anri-ui@https://codeload.github.com/TangTangChu/anri-ui/tar.gz/f8ecc3045234122110a88bec14c25fe75839a694:
+    resolution: {gitHosted: true, integrity: sha512-nrexVO/ER0hJUgSXdYeqeiF7CtQx0vUtxymgvQm4KlGD0/25mcEtBL22BPosl/w/C0HcxZnmNFxD1e16DJ9FEA==, tarball: https://codeload.github.com/TangTangChu/anri-ui/tar.gz/f8ecc3045234122110a88bec14c25fe75839a694}
     version: 0.1.2
     engines: {node: '>=24'}
     peerDependencies:
@@ -1503,7 +1503,7 @@ snapshots:
 
   alien-signals@3.2.1: {}
 
-  anri-ui@git+ssh://git@github.com/TangTangChu/anri-ui.git#cac3ac28c66a4ba76b90b8d95105242e71f32a0d(confbox@0.3.2)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.19)(tailwindcss@4.3.5)(unplugin@3.7.0(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)))(vue-router@5.5.1(@vue/compiler-sfc@3.5.46)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3)):
+  anri-ui@https://codeload.github.com/TangTangChu/anri-ui/tar.gz/f8ecc3045234122110a88bec14c25fe75839a694(confbox@0.3.2)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.19)(tailwindcss@4.3.5)(unplugin@3.7.0(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)))(vue-router@5.5.1(@vue/compiler-sfc@3.5.46)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0))(vue@3.5.46(typescript@6.0.3)))(vue@3.5.46(typescript@6.0.3)):
     dependencies:
       '@floating-ui/vue': 1.1.11(vue@3.5.46(typescript@6.0.3))
       '@heroicons/vue': 2.2.0(vue@3.5.46(typescript@6.0.3))
