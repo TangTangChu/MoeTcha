@@ -92,7 +92,7 @@ func TestCropKeepsOriginalAndResetRestores(t *testing.T) {
 		t.Fatalf("ImportImage: %v", err)
 	}
 
-	cropped, err := store.Crop("demo", imported.Name, 8, 4, 32, 0)
+	cropped, err := store.Crop("demo", imported.Name, imported.Name, 8, 4, 32, 0)
 	if err != nil {
 		t.Fatalf("Crop: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestCropKeepsOriginalAndResetRestores(t *testing.T) {
 		t.Fatalf("原图尺寸应保持整幅：%dx%d err=%v", width, height, err)
 	}
 
-	if _, err := store.Crop("demo", imported.Name, 60, 0, 32, 0); !errors.Is(err, ErrInvalidCrop) {
+	if _, err := store.Crop("demo", imported.Name, imported.Name, 60, 0, 32, 0); !errors.Is(err, ErrInvalidCrop) {
 		t.Fatalf("越界裁剪应返回 ErrInvalidCrop，实际 %v", err)
 	}
 
@@ -130,6 +130,165 @@ func TestCropKeepsOriginalAndResetRestores(t *testing.T) {
 	}
 	if restored.Width != 64 || restored.Height != 48 {
 		t.Fatalf("还原后尺寸不对：%+v", restored)
+	}
+}
+
+func TestCropDerivesNewFilesFromOneSource(t *testing.T) {
+	store := newTestStore(t)
+	if _, err := store.Create("demo"); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	source := filepath.Join(t.TempDir(), "sheet.png")
+	writePNG(t, source, 64, 48)
+	data, _ := os.ReadFile(source)
+	imported, err := store.ImportImage("demo", "sheet.png", bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("ImportImage: %v", err)
+	}
+
+	first, err := store.Crop("demo", imported.Name, "cat.webp", 0, 0, 16, 0)
+	if err != nil {
+		t.Fatalf("derive cat: %v", err)
+	}
+	if first.Name != "cat.webp" || first.Width != 16 || first.Height != 16 {
+		t.Fatalf("first=%+v", first)
+	}
+	second, err := store.Crop("demo", imported.Name, "dog.webp", 16, 8, 24, 0)
+	if err != nil {
+		t.Fatalf("derive dog: %v", err)
+	}
+	if second.Width != 24 || second.Height != 24 {
+		t.Fatalf("second=%+v", second)
+	}
+
+	dir := filepath.Join(store.Root(), "demo")
+	if width, height, err := store.dimensions(filepath.Join(dir, imported.Name)); err != nil || width != 64 || height != 48 {
+		t.Fatalf("源图应保持整幅：%dx%d err=%v", width, height, err)
+	}
+	original, err := store.OriginalPath(dir, imported.Name)
+	if err != nil {
+		t.Fatalf("OriginalPath: %v", err)
+	}
+	if width, height, err := store.dimensions(original); err != nil || width != 64 || height != 48 {
+		t.Fatalf("源图取景原图应保持整幅：%dx%d err=%v", width, height, err)
+	}
+	for _, name := range []string{imported.Name, "cat.webp", "dog.webp"} {
+		state, err := store.CropState("demo", name)
+		if err != nil || state != nil {
+			t.Fatalf("%s 不应产生裁剪记录：state=%+v err=%v", name, state, err)
+		}
+	}
+
+	// 派生图以自身内容为起点继续原位取景。
+	recropped, err := store.Crop("demo", "cat.webp", "cat.webp", 0, 0, 8, 0)
+	if err != nil {
+		t.Fatalf("recrop: %v", err)
+	}
+	if recropped.Width != 8 || recropped.Height != 8 {
+		t.Fatalf("recrop=%+v", recropped)
+	}
+	state, err := store.CropState("demo", "cat.webp")
+	if err != nil || state == nil || state.Size != 8 {
+		t.Fatalf("原位取景应留下裁剪记录：state=%+v err=%v", state, err)
+	}
+}
+
+func TestCropOverwriteResetsTargetLineage(t *testing.T) {
+	store := newTestStore(t)
+	if _, err := store.Create("demo"); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	source := filepath.Join(t.TempDir(), "a.png")
+	writePNG(t, source, 64, 64)
+	data, _ := os.ReadFile(source)
+	imported, err := store.ImportImage("demo", "a.png", bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("ImportImage: %v", err)
+	}
+
+	// 目标文件先有自己的一套取景线：原位裁剪 + 原图缓存 + 裁剪记录。
+	if _, err := store.Crop("demo", imported.Name, imported.Name, 0, 0, 32, 0); err != nil {
+		t.Fatalf("in-place crop: %v", err)
+	}
+	dir := filepath.Join(store.Root(), "demo")
+	original, err := store.OriginalPath(dir, imported.Name)
+	if err != nil {
+		t.Fatalf("OriginalPath: %v", err)
+	}
+	if !fileExists(original) {
+		t.Fatalf("原图缓存应存在：%s", original)
+	}
+
+	// 用其它源派生覆盖它：旧取景线随之清空。
+	if _, err := store.Crop("demo", "nonexist.webp", imported.Name, 0, 0, 16, 0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("期望 ErrNotFound，实际 %v", err)
+	}
+
+	big := filepath.Join(t.TempDir(), "big.png")
+	writePNG(t, big, 64, 64)
+	bigData, _ := os.ReadFile(big)
+	bigImported, err := store.ImportImage("demo", "big.png", bytes.NewReader(bigData))
+	if err != nil {
+		t.Fatalf("ImportImage big: %v", err)
+	}
+	if _, err := store.Crop("demo", bigImported.Name, imported.Name, 8, 8, 16, 0); err != nil {
+		t.Fatalf("derive overwrite: %v", err)
+	}
+	if state, err := store.CropState("demo", imported.Name); err != nil || state != nil {
+		t.Fatalf("被覆盖后旧裁剪记录应作废：state=%+v err=%v", state, err)
+	}
+	if fileExists(original) {
+		t.Fatalf("被覆盖后旧原图缓存应作废：%s", original)
+	}
+	if width, height, err := store.dimensions(filepath.Join(dir, imported.Name)); err != nil || width != 16 || height != 16 {
+		t.Fatalf("覆盖后内容应为派生结果：%dx%d err=%v", width, height, err)
+	}
+}
+
+func TestCropSurvivesLostOriginals(t *testing.T) {
+	store := newTestStore(t)
+	if _, err := store.Create("demo"); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	source := filepath.Join(t.TempDir(), "a.png")
+	writePNG(t, source, 64, 48)
+	data, _ := os.ReadFile(source)
+	imported, err := store.ImportImage("demo", "a.png", bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("ImportImage: %v", err)
+	}
+
+	if _, err := store.Crop("demo", imported.Name, imported.Name, 8, 4, 32, 0); err != nil {
+		t.Fatalf("in-place crop: %v", err)
+	}
+	if _, err := store.Crop("demo", imported.Name, "tile.webp", 16, 16, 16, 0); err != nil {
+		t.Fatalf("derive tile: %v", err)
+	}
+
+	// 原图缓存整体丢失：已保存的图片与派生图都不受影响。
+	if err := os.RemoveAll(filepath.Join(store.Root(), "demo", ".moetcha-editor")); err != nil {
+		t.Fatalf("RemoveAll: %v", err)
+	}
+	dir := filepath.Join(store.Root(), "demo")
+	if width, height, err := store.dimensions(filepath.Join(dir, "tile.webp")); err != nil || width != 16 || height != 16 {
+		t.Fatalf("派生图应保持完好：%dx%d err=%v", width, height, err)
+	}
+
+	// 重新打开取景时按当前图片重建原图，旧裁剪记录随原图一起作废。
+	if _, err := store.EnsureOriginal("demo", imported.Name); err != nil {
+		t.Fatalf("EnsureOriginal: %v", err)
+	}
+	state, err := store.CropState("demo", imported.Name)
+	if err != nil || state != nil {
+		t.Fatalf("原图重建后旧裁剪记录应作废：state=%+v err=%v", state, err)
+	}
+
+	// 以重建后的原图为参照继续裁剪与派生。
+	if _, err := store.Crop("demo", imported.Name, imported.Name, 0, 0, 16, 0); err != nil {
+		t.Fatalf("recrop after loss: %v", err)
+	}
+	if _, err := store.Crop("demo", "tile.webp", "tile.webp", 0, 0, 8, 0); err != nil {
+		t.Fatalf("recrop tile after loss: %v", err)
 	}
 }
 

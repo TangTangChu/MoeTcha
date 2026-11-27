@@ -395,6 +395,7 @@ async function removeImage(name: string): Promise<void> {
             :name="cropTarget ?? ''"
             :queue-length="queue.length"
             @done="onCropDone"
+            @derived="upsertFile"
             @skipped="onCropSkipped"
             @skip-all="skipRest"
         />

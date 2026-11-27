@@ -398,6 +398,7 @@ func (r *EditorRouter) handleGetOriginal(c *gin.Context) {
 }
 
 type cropRequest struct {
+	Source  string `json:"source"`
 	Name    string `json:"name"`
 	X       int    `json:"x"`
 	Y       int    `json:"y"`
@@ -410,7 +411,13 @@ func (r *EditorRouter) handleCrop(c *gin.Context) {
 	if !bindJSONBody(c, &req) {
 		return
 	}
-	info, err := r.cfg.Store.Crop(c.Param("id"), req.Name, req.X, req.Y, req.Size, req.Quality)
+	source := strings.TrimSpace(req.Source)
+	name := strings.TrimSpace(req.Name)
+	if source == "" || name == "" {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "缺少 source 或 name 字段")
+		return
+	}
+	info, err := r.cfg.Store.Crop(c.Param("id"), source, name, req.X, req.Y, req.Size, req.Quality)
 	if err != nil {
 		respondEditorErr(c, err)
 		return

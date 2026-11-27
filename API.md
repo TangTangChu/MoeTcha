@@ -270,7 +270,7 @@ curl -X POST "http://localhost:8080/healthz"
 | GET | `/api/packs/:id/file?name=&w=&v=` | 取图；`w` 存在时返回缩略图 |
 | GET | `/api/packs/:id/original?name=` | 取景原图（缺失时自动由当前图片生成） |
 | GET | `/api/packs/:id/crop` | `?name=` 返回上次裁剪区域 `{"x","y","size"}`，没有记录时为 `null` |
-| POST | `/api/packs/:id/crop` | `{"name","x","y","size"}` 从原图裁方形并原地覆盖 |
+| POST | `/api/packs/:id/crop` | `{"source","name","x","y","size"}` 从 source 的取景原图裁方形写入 name；name 与 source 相同时原位重新取景，否则派生新文件（已存在则覆盖） |
 | POST | `/api/packs/:id/crop/reset` | `{"name"}` 用原图还原 |
 | DELETE | `/api/packs/:id/file?name=` | 删文件；仍被 meta 引用时 409 |
 

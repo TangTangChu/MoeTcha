@@ -150,7 +150,10 @@ export const api = {
         return request<ImageFile>(packPath(id, "/images"), { method: "POST", body: form });
     },
 
-    crop(id: string, body: { name: string; x: number; y: number; size: number; quality?: number }): Promise<ImageFile> {
+    crop(
+        id: string,
+        body: { source: string; name: string; x: number; y: number; size: number; quality?: number },
+    ): Promise<ImageFile> {
         return request<ImageFile>(packPath(id, "/crop"), { method: "POST", body: JSON.stringify(body) });
     },
 

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { AnriButton, AnriSpinner } from "anri-ui";
+import { AnriButton, AnriInput, AnriSpinner } from "anri-ui";
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 
 import { api } from "../api/client";
 import type { ImageFile } from "../api/types";
-import { notify } from "../stores/ui";
+import { pack } from "../stores/pack";
+import { askConfirm, notify } from "../stores/ui";
 import IconButton from "./IconButton.vue";
 
 const model = defineModel<boolean>({ default: false });
@@ -18,6 +19,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     (event: "done", file: ImageFile): void;
+    (event: "derived", file: ImageFile): void;
     (event: "skipped"): void;
     (event: "skip-all"): void;
 }>();
@@ -29,6 +31,8 @@ const box = reactive({ x: 0, y: 0, size: 0 });
 const view = reactive({ scale: 0, ox: 0, oy: 0 });
 const loading = ref(false);
 const saving = ref(false);
+const deriving = ref(false);
+const deriveName = ref("");
 const failed = ref("");
 
 const maxSize = computed(() => Math.min(natural.width, natural.height));
@@ -45,6 +49,7 @@ function open(): void {
     natural.width = 0;
     natural.height = 0;
     view.scale = 0;
+    suggestDeriveName();
     // 取景原图 URL；服务端缺少缓存时会即时生成。
     imageUrl.value = `${api.originalUrl(props.packId, props.name)}&t=${Date.now()}`;
 }
@@ -243,6 +248,8 @@ function onSlider(event: Event): void {
 
 function onKeydown(event: KeyboardEvent): void {
     if (!model.value || view.scale <= 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
     const step = event.shiftKey ? 10 : 1;
     switch (event.key) {
         case "ArrowLeft":
@@ -279,6 +286,7 @@ async function confirm(): Promise<void> {
     saving.value = true;
     try {
         const file = await api.crop(props.packId, {
+            source: props.name,
             name: props.name,
             x: box.x,
             y: box.y,
@@ -291,6 +299,43 @@ async function confirm(): Promise<void> {
         notify((err as Error).message);
     } finally {
         saving.value = false;
+    }
+}
+
+// suggestDeriveName 基于当前文件名给出一个不与现有文件冲突的派生名。
+function suggestDeriveName(): void {
+    const stem = props.name.replace(/\.webp$/i, "");
+    const taken = new Set(pack.files.map((file) => file.name.toLowerCase()));
+    let index = 1;
+    while (taken.has(`${stem}_${index}.webp`)) index += 1;
+    deriveName.value = `${stem}_${index}`;
+}
+
+// derive 把当前选框另存为新素材文件，源图保持不变，可继续框选下一张。
+async function derive(): Promise<void> {
+    const stem = deriveName.value.trim().replace(/\.webp$/i, "");
+    if (!stem || deriving.value || saving.value || box.size <= 0) return;
+    const name = `${stem}.webp`;
+    if (pack.files.some((file) => file.name.toLowerCase() === name.toLowerCase())) {
+        const ok = await askConfirm({ title: "覆盖文件", message: `「${name}」已存在，覆盖它？`, confirmText: "覆盖" });
+        if (!ok) return;
+    }
+    deriving.value = true;
+    try {
+        const file = await api.crop(props.packId, {
+            source: props.name,
+            name,
+            x: box.x,
+            y: box.y,
+            size: box.size,
+        });
+        emit("derived", file);
+        notify(`已派生 ${file.name}`);
+        suggestDeriveName();
+    } catch (err) {
+        notify((err as Error).message);
+    } finally {
+        deriving.value = false;
     }
 }
 
@@ -484,6 +529,19 @@ onBeforeUnmount(() => {
                         <span class="text-[11px] text-on-background/40">
                             原图 {{ natural.width }}×{{ natural.height }}
                         </span>
+                        <div class="flex items-center gap-2">
+                            <div class="w-44">
+                                <AnriInput
+                                    v-model="deriveName"
+                                    size="sm"
+                                    placeholder="新素材名"
+                                    @keydown.enter.prevent="derive"
+                                />
+                            </div>
+                            <AnriButton variant="ghost" size="sm" :loading="deriving" @click="derive">
+                                派生新素材
+                            </AnriButton>
+                        </div>
                         <div class="ml-auto flex items-center gap-2">
                             <AnriButton v-if="(queueLength ?? 0) > 1" variant="ghost" size="sm" @click="skipAll">
                                 跳过剩余 {{ queueLength }} 张

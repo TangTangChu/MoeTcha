@@ -98,22 +98,23 @@ func (s *Store) ImportImage(packID, originalName string, r io.Reader) (ImageFile
 	}, nil
 }
 
-// Crop 从"取景原图"裁出一个方形区域，并原子覆盖目标文件。
-// 原图缓存缺失时会由当前图片自动建立，因此裁剪始终可用。
-func (s *Store) Crop(packID, name string, x, y, size, quality int) (ImageFile, error) {
+// Crop 从 source 的取景原图裁出一个方形区域，写入目标文件 name。
+// name 与 source 相同时为原位重新取景；不同时派生出新的素材文件，source 保持不变。
+// 目标已存在时被覆盖。原图缓存缺失时会由 source 当前图片自动建立，因此裁剪始终可用。
+func (s *Store) Crop(packID, source, name string, x, y, size, quality int) (ImageFile, error) {
 	dir, err := s.existingPackDir(packID)
 	if err != nil {
+		return ImageFile{}, err
+	}
+	if _, err := s.filePath(dir, source); err != nil {
 		return ImageFile{}, err
 	}
 	target, err := s.filePath(dir, name)
 	if err != nil {
 		return ImageFile{}, err
 	}
-	if !fileExists(target) {
-		return ImageFile{}, fmt.Errorf("%w：图片 %s 不存在", ErrNotFound, name)
-	}
 
-	original, err := s.EnsureOriginal(packID, name)
+	original, err := s.EnsureOriginal(packID, source)
 	if err != nil {
 		return ImageFile{}, err
 	}
@@ -142,7 +143,15 @@ func (s *Store) Crop(packID, name string, x, y, size, quality int) (ImageFile, e
 	}
 	s.invalidateDimensions(target)
 	s.invalidateThumbs(packID, name)
-	s.writeCropState(dir, name, CropRect{X: x, Y: y, Size: size})
+	if name == source {
+		s.writeCropState(dir, name, CropRect{X: x, Y: y, Size: size})
+	} else {
+		// 派生文件以本次裁剪结果为新起点，它名下的旧取景原图与裁剪记录一并作废。
+		s.deleteCropState(dir, name)
+		if original, origErr := s.OriginalPath(dir, name); origErr == nil {
+			_ = os.Remove(original)
+		}
+	}
 
 	return ImageFile{
 		Name:      name,
@@ -214,6 +223,8 @@ func (s *Store) EnsureOriginal(packID, name string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(original), 0o755); err != nil {
 		return "", fmt.Errorf("创建原图缓存目录失败：%w", err)
 	}
+	// 裁剪记录以原图为参照；原图缓存缺失时按当前图片重建，旧记录随之作废。
+	s.deleteCropState(dir, name)
 
 	if strings.EqualFold(filepath.Ext(name), ".webp") {
 		data, readErr := os.ReadFile(current)

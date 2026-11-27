@@ -41,7 +41,7 @@ moetcha editor --port 0       # 由系统分配空闲端口
 ## 数据与操作
 
 - 修改标签 key 时，编辑器会同步更新 Grid 标签、区域标签与相似引用，并在操作前显示受影响的引用数量。
-- 裁剪结果会覆盖原文件，文件名保持不变。完整原图保存在 `<包>/.moetcha-editor/grid-originals/<stem>.webp`，重新取景与还原都以该文件为来源。
+- 裁剪从源图的取景原图裁出方形，写入目标文件。目标与源图为同一文件时原位重新取景；指定其它文件名时派生出新素材，源图保持不变，一张图可以派生多张子图。完整原图保存在 `<包>/.moetcha-editor/grid-originals/<stem>.webp`，重新取景与还原都以该文件为来源；原图缓存丢失时按当前图片自动重建，已保存的裁剪图不受影响。
 - 删除素材包会连同整个目录一起删除，且无法恢复。
 - 仍被 `meta.json` 引用的图片不能单独删除。
 - `meta.json` 的字段包括 `pack_name`、`author`、`version`、`description`、`tag_defs`、`grid`、`click`、`grid_images`、`click_images` 与 `extra`；`extra` 及未知顶层字段在保存时原样保留。

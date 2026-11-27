@@ -292,10 +292,29 @@ func TestEditorUploadCropThumbnailAndDelete(t *testing.T) {
 	}
 
 	cropped := srv.json(t, http.MethodPost, "/api/packs/demo/crop", map[string]any{
-		"name": name, "x": 4, "y": 4, "size": 20,
+		"source": name, "name": name, "x": 4, "y": 4, "size": 20,
 	})
 	if cropped.Code != http.StatusOK || !strings.Contains(cropped.Body.String(), `"width":20`) {
 		t.Fatalf("裁剪：%d %s", cropped.Code, cropped.Body.String())
+	}
+
+	derived := srv.json(t, http.MethodPost, "/api/packs/demo/crop", map[string]any{
+		"source": name, "name": "tile.webp", "x": 0, "y": 0, "size": 12,
+	})
+	if derived.Code != http.StatusOK || !strings.Contains(derived.Body.String(), `"width":12`) {
+		t.Fatalf("派生裁剪：%d %s", derived.Code, derived.Body.String())
+	}
+
+	derivedState := srv.do(t, http.MethodGet, "/api/packs/demo/crop?name=tile.webp", nil, nil)
+	if derivedState.Code != http.StatusOK || !strings.Contains(derivedState.Body.String(), `"rect":null`) {
+		t.Fatalf("派生文件不应有裁剪记录：%d %s", derivedState.Code, derivedState.Body.String())
+	}
+
+	missingSource := srv.json(t, http.MethodPost, "/api/packs/demo/crop", map[string]any{
+		"name": name, "x": 0, "y": 0, "size": 8,
+	})
+	if missingSource.Code != http.StatusBadRequest {
+		t.Fatalf("缺少 source 应 400，实际 %d %s", missingSource.Code, missingSource.Body.String())
 	}
 
 	reset := srv.json(t, http.MethodPost, "/api/packs/demo/crop/reset", map[string]any{"name": name})
