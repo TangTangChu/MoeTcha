@@ -157,3 +157,35 @@ func TestPreviewEmptyPackFails(t *testing.T) {
 		t.Fatalf("空素材包应无法生成题目")
 	}
 }
+
+func TestPreviewRandomKindWithTag(t *testing.T) {
+	store := buildPreviewPack(t)
+	preview := newTestPreview(t, store)
+
+	// 标签 a 同时存在于 Grid 与 Click：随机题型应能出两种题。
+	seen := map[string]bool{}
+	for i := 0; i < 30; i++ {
+		result, err := preview.Generate("demo", PreviewOptions{Kind: "random", Tag: "a"})
+		if err != nil {
+			t.Fatalf("Generate random: %v", err)
+		}
+		seen[result.Type] = true
+		switch {
+		case result.Grid != nil:
+			for _, image := range result.Grid.Images {
+				if image.File == "" {
+					t.Fatal("grid tile 缺少源图文件名")
+				}
+			}
+		case result.Click != nil:
+			if result.Click.File == "" {
+				t.Fatal("click 缺少源图文件名")
+			}
+		default:
+			t.Fatalf("result=%+v", result)
+		}
+	}
+	if !seen["grid"] || !seen["click"] {
+		t.Errorf("随机题型应覆盖两种类型，实际 %v", seen)
+	}
+}

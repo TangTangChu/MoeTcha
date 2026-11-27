@@ -2,6 +2,7 @@ package editor
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -19,10 +20,12 @@ type PreviewConfig struct {
 	GridWebPMethod  int
 }
 
-// PreviewGridImage 是预览网格中的一格。
+// PreviewGridImage 是预览网格中的一格。File 为源图文件名（meta 中的 file），
+// 供编辑器跳转到对应图片。
 type PreviewGridImage struct {
 	AssetKey string `json:"asset_key"`
 	ImageID  string `json:"image_id"`
+	File     string `json:"file"`
 	Correct  bool   `json:"correct"`
 }
 
@@ -36,6 +39,7 @@ type PreviewGrid struct {
 type PreviewClick struct {
 	AssetKey string        `json:"asset_key"`
 	ImageID  string        `json:"image_id"`
+	File     string        `json:"file"`
 	Required int           `json:"required"`
 	Regions  []core.Region `json:"regions"`
 }
@@ -152,8 +156,10 @@ func (p *Preview) Generate(packID string, opts PreviewOptions) (*PreviewResult, 
 		grid := &PreviewGrid{Images: make([]PreviewGridImage, 0, len(resp.Grid.Images))}
 		for i, item := range resp.Grid.Images {
 			correct := false
+			file := ""
 			if i < len(internal.Grid.Images) {
 				correct = containsString(internal.Grid.CorrectImageIDs, internal.Grid.Images[i].ImageID)
+				file = filepath.Base(internal.Grid.Images[i].Path)
 			}
 			if correct {
 				grid.CorrectNumbers = append(grid.CorrectNumbers, i+1)
@@ -161,6 +167,7 @@ func (p *Preview) Generate(packID string, opts PreviewOptions) (*PreviewResult, 
 			grid.Images = append(grid.Images, PreviewGridImage{
 				AssetKey: item.AssetKey,
 				ImageID:  item.ImageID,
+				File:     file,
 				Correct:  correct,
 			})
 		}
@@ -169,6 +176,7 @@ func (p *Preview) Generate(packID string, opts PreviewOptions) (*PreviewResult, 
 		result.Click = &PreviewClick{
 			AssetKey: resp.Click.Image.AssetKey,
 			ImageID:  resp.Click.Image.ImageID,
+			File:     filepath.Base(internal.Click.Image.Path),
 			Required: resp.Click.Required,
 			Regions:  internal.Click.Regions,
 		}
