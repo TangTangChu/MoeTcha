@@ -2,14 +2,23 @@ package http
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"moetcha/core"
 )
 
 type challengeRequest struct {
-	Type string `form:"type"`
+	Type       string `form:"type"`       // grid / click / random（空值视为 random）
+	Tag        string `form:"tag"`        // 单目标：内容标签或作品名
+	Work       string `form:"work"`       // 作品域出题（仅 grid）
+	Dimension  string `form:"dimension"`  // 维度分组名，限定随机标签池
+	Tags       string `form:"tags"`       // 逗号分隔的多目标复合出题
+	Match      string `form:"match"`      // any / all，tags 的匹配语义
+	Negate     bool   `form:"negate"`     // 反向题
+	Difficulty string `form:"difficulty"` // easy / medium / hard，空值用服务端难度
 }
 
 func (r *Router) handleChallenge(c *gin.Context) {
@@ -21,9 +30,14 @@ func (r *Router) handleChallenge(c *gin.Context) {
 	var req challengeRequest
 	_ = c.ShouldBindQuery(&req)
 
-	kind := core.ChallengeType(req.Type)
+	spec, err := buildChallengeSpec(req)
+	if err != nil {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+
 	ctx := core.VerifyContext{IP: resolveClientIP(c, r.IPResolve), UserAgent: c.GetHeader("User-Agent"), RequestID: requestIDOf(c)}
-	resp, err := r.Service.NewChallenge(kind, ctx)
+	resp, err := r.Service.NewChallengeWithSpec(spec, ctx)
 	if err != nil {
 		status, code, msg := classifyChallengeError(err)
 		if status >= 500 {
@@ -36,9 +50,103 @@ func (r *Router) handleChallenge(c *gin.Context) {
 	respondOK(c, http.StatusOK, resp)
 }
 
+// buildChallengeSpec 把查询参数组装为出题约束，完成取值校验与互斥约束检查；
+// 引擎侧还会对素材可用性做二次校验（未知标签、空维度池等）。
+func buildChallengeSpec(req challengeRequest) (core.ChallengeSpec, error) {
+	spec := core.ChallengeSpec{
+		Kind:      core.ChallengeType(strings.TrimSpace(req.Type)),
+		Tag:       strings.TrimSpace(req.Tag),
+		Work:      strings.TrimSpace(req.Work),
+		Dimension: strings.TrimSpace(req.Dimension),
+		Negate:    req.Negate,
+	}
+
+	switch d := strings.ToLower(strings.TrimSpace(req.Difficulty)); d {
+	case "":
+	case "easy":
+		spec.Difficulty = core.DiffEasy
+	case "medium":
+		spec.Difficulty = core.DiffMedium
+	case "hard":
+		spec.Difficulty = core.DiffHard
+	default:
+		return spec, fmt.Errorf("difficulty 必须为 easy / medium / hard")
+	}
+
+	switch m := strings.ToLower(strings.TrimSpace(req.Match)); m {
+	case "":
+	case string(core.MatchAny):
+		spec.Match = core.MatchAny
+	case string(core.MatchAll):
+		spec.Match = core.MatchAll
+	default:
+		return spec, fmt.Errorf("match 必须为 any / all")
+	}
+
+	if strings.TrimSpace(req.Tags) != "" {
+		tags := parseChallengeTagList(req.Tags)
+		if len(tags) == 0 {
+			return spec, fmt.Errorf("tags 不能为空")
+		}
+		if len(tags) > core.MaxChallengeTargets {
+			return spec, fmt.Errorf("tags 最多 %d 个", core.MaxChallengeTargets)
+		}
+		spec.Tags = tags
+	}
+
+	explicit := 0
+	if spec.Tag != "" {
+		explicit++
+	}
+	if spec.Work != "" {
+		explicit++
+	}
+	if spec.Tags != nil {
+		explicit++
+	}
+	if explicit > 1 {
+		return spec, fmt.Errorf("tag、work、tags 只能三选一")
+	}
+	if spec.Match != "" && spec.Tags == nil {
+		return spec, fmt.Errorf("match 需与 tags 搭配使用")
+	}
+	if spec.Dimension != "" && explicit > 0 {
+		return spec, fmt.Errorf("dimension 不能与 tag/work/tags 同时使用")
+	}
+	if spec.Work != "" && spec.Kind == core.ChallengeClick {
+		return spec, fmt.Errorf("click 不支持 work 出题")
+	}
+	if len(spec.Tags) > 1 && spec.Match == core.MatchAll && spec.Kind == core.ChallengeClick {
+		return spec, fmt.Errorf("click 不支持 all 匹配")
+	}
+	if spec.Negate && explicit == 0 {
+		return spec, fmt.Errorf("negate 需要指定 tag / work / tags")
+	}
+	return spec, nil
+}
+
+// parseChallengeTagList 拆分逗号分隔的目标标签，去空项与重复项，保持出现顺序。
+func parseChallengeTagList(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if _, ok := seen[p]; ok {
+			continue
+		}
+		seen[p] = struct{}{}
+		out = append(out, p)
+	}
+	return out
+}
+
 // classifyChallengeError 区分限流（429）与普通请求错误（400），
 // 内部错误回落 500 但只回显通用信息。
-// 未知挑战类型是唯一的客户端参数错误；组件未初始化归 SERVICE_UNINITIALIZED；
+// 未知挑战类型与无效出题参数是客户端参数错误；组件未初始化归 SERVICE_UNINITIALIZED；
 // 其余（素材缺失、无可用标签等）是服务端状态问题，归 500 INTERNAL 不回显细节。
 func classifyChallengeError(err error) (status int, code, message string) {
 	if errors.Is(err, core.ErrRateLimited) {
@@ -49,6 +157,9 @@ func classifyChallengeError(err error) (status int, code, message string) {
 		return verifyErrorStatus(ve.Code), ve.Code, ve.Message
 	}
 	if errors.Is(err, core.ErrUnknownChallengeType) {
+		return http.StatusBadRequest, CodeBadRequest, err.Error()
+	}
+	if errors.Is(err, core.ErrInvalidChallengeParam) {
 		return http.StatusBadRequest, CodeBadRequest, err.Error()
 	}
 	if errors.Is(err, core.ErrServiceUninitialized) {
