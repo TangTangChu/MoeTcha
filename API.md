@@ -156,7 +156,7 @@ curl "http://localhost:8080/asset/a1b2c3d4" --output image.webp
 
 常用参数：
 
-- `tag`：目标标签。正确图片必须包含该标签；不传则随机选一个 Grid 标签。
+- `tag`：目标标签。正确图片必须包含该标签（图片 `work` 字段与标签同名时同样算命中）；不传则随机选一个 Grid 标签（作品名也在随机池内）。
 - `image_count` 或 `size`：图片数量，默认用 pack 配置。
 - `correct_count`：正确图片数量；不传用 `correct_min/correct_max` 随机。
 - `image_ids`：可选，显式指定全部图片 ID（`pack_id:image_id` 或裸 ID）。
@@ -264,7 +264,7 @@ curl -X POST "http://localhost:8080/healthz"
 | PUT | `/api/packs/:id/meta` | 保存整份 meta（先校验，失败 422） |
 | POST | `/api/packs/:id/validate` | 只校验，不写入文件 |
 | POST | `/api/packs/:id/inspect` | 素材包检查：用线上加载器加载并建立索引 |
-| POST | `/api/packs/:id/preview` | `{"kind":"grid"｜"click"｜"random","difficulty":"easy"｜"medium"｜"hard","tag":"可选"}` 真实出一题并返回答案；`random`（或省略）按标签实际归属随机选题型，返回体含每个图块的源图文件名 `file` |
+| POST | `/api/packs/:id/preview` | `{"kind":"grid"｜"click"｜"random","difficulty":"easy"｜"medium"｜"hard","tag":"可选"}` 真实出一题并返回答案；`random`（或省略）按标签实际归属随机选题型，`tag` 可传内容标签或作品名（图片 `work` 字段），返回体含每个图块的源图文件名 `file` |
 | GET | `/api/preview/asset/:key` | 预览图（内存资产，TTL 同 `CAPTCHA_TTL`） |
 | POST | `/api/packs/:id/images` | multipart 单文件上传，转 WebP（保留尺寸） |
 | GET | `/api/packs/:id/file?name=&w=&v=` | 取图；`w` 存在时返回缩略图 |

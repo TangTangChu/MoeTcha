@@ -41,6 +41,9 @@ const tagKeys = computed(() => {
     if (kind.value !== "click") {
         for (const image of pack.meta.grid_images) {
             for (const item of image.tags) if (item.trim()) keys.add(item.trim());
+            // 作品作为伪标签参与 Grid 出题，同样列为候选。
+            const work = image.work?.trim();
+            if (work) keys.add(work);
         }
     }
     if (kind.value !== "grid") {
