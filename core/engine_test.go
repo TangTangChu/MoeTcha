@@ -490,3 +490,120 @@ func TestEngineRandomKindWithTag(t *testing.T) {
 		t.Error("expected error for unknown tag")
 	}
 }
+
+// buildWorkIndexer 构造带作品字段的索引：原神 2 张、星铁 2 张、无作品 5 张。
+func buildWorkIndexer(t *testing.T) *Indexer {
+	t.Helper()
+	img := func(id, work string, tags ...string) GridImageMeta {
+		return GridImageMeta{
+			ID: id, File: id + ".webp", PackID: "games", Path: "/tmp/" + id + ".webp",
+			Tags: tags, Work: work,
+		}
+	}
+	pack := Pack{
+		ID: "games", PackName: "游戏测试包",
+		Grid: &GridConfig{Size: 6, CorrectMin: 1, CorrectMax: 2},
+		GridImages: []GridImageMeta{
+			img("genshin_01", "原神", "猫"),
+			img("genshin_02", "原神", "狗"),
+			img("hsr_01", "崩坏：星穹铁道", "猫"),
+			img("hsr_02", "崩坏：星穹铁道", "鸟"),
+			img("misc_01", "", "猫"),
+			img("misc_02", "", "狗"),
+			img("misc_03", "", "鸟"),
+			img("misc_04", "", "猫"),
+			img("misc_05", "", "狗"),
+		},
+	}
+	idx, err := BuildIndexer([]Pack{pack})
+	if err != nil {
+		t.Fatalf("BuildIndexer: %v", err)
+	}
+	return idx
+}
+
+// TestWorkPseudoTagIndexing 验证作品字段作为伪标签并入 Grid 索引，
+// 且与内容标签同名时不重复入列。
+func TestWorkPseudoTagIndexing(t *testing.T) {
+	idx := buildWorkIndexer(t)
+
+	if genshin := idx.GetGridImagesByTag("原神"); len(genshin) != 2 {
+		t.Errorf("按作品取图应得 2 张，实际 %d", len(genshin))
+	}
+	found := false
+	for _, tag := range idx.GetAllGridTags() {
+		if tag == "崩坏：星穹铁道" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("作品名应出现在 Grid 标签列表中")
+	}
+
+	// 内容标签与作品同名：只入列一次。
+	pack := Pack{
+		ID: "games", PackName: "重名测试包",
+		Grid: &GridConfig{Size: 4, CorrectMin: 1, CorrectMax: 1},
+		GridImages: []GridImageMeta{
+			{ID: "a", File: "a.webp", PackID: "games", Path: "/tmp/a.webp", Tags: []string{"原神"}, Work: "原神"},
+			{ID: "b", File: "b.webp", PackID: "games", Path: "/tmp/b.webp", Tags: []string{"狗"}, Work: "原神"},
+		},
+	}
+	idx2, err := BuildIndexer([]Pack{pack})
+	if err != nil {
+		t.Fatalf("BuildIndexer: %v", err)
+	}
+	if got := idx2.GetGridImagesByTag("原神"); len(got) != 2 {
+		t.Errorf("标签与作品同名的图应去重入列，实际 %d 张", len(got))
+	}
+}
+
+// TestGenerateGridChallengeByWork 验证按作品出 Grid 题：
+// 正确图全部来自该作品，干扰图不含该作品。
+func TestGenerateGridChallengeByWork(t *testing.T) {
+	engine := NewEngine(buildWorkIndexer(t))
+
+	chal, err := engine.GenerateChallengeForTag(ChallengeGrid, DiffMedium, "原神")
+	if err != nil {
+		t.Fatalf("GenerateChallengeForTag(原神): %v", err)
+	}
+	if chal.Tag != "原神" || chal.Grid == nil {
+		t.Fatalf("result=%+v", chal)
+	}
+	pathsByOpaque := make(map[string]string, len(chal.Grid.Images))
+	for _, item := range chal.Grid.Images {
+		pathsByOpaque[item.ImageID] = item.Path
+	}
+	if len(chal.Grid.CorrectImageIDs) == 0 {
+		t.Fatal("正确图不应为空")
+	}
+	for _, cid := range chal.Grid.CorrectImageIDs {
+		path := pathsByOpaque[cid]
+		if path == "" {
+			t.Fatalf("正确图 %s 不在题目图片中", cid)
+		}
+		if !strings.Contains(path, "genshin_") {
+			t.Errorf("正确图 %s 不是原神素材", path)
+		}
+	}
+	for _, item := range chal.Grid.Images {
+		correct := false
+		for _, cid := range chal.Grid.CorrectImageIDs {
+			if item.ImageID == cid {
+				correct = true
+			}
+		}
+		if !correct && strings.Contains(item.Path, "genshin_") {
+			t.Errorf("干扰图 %s 不应包含原神素材", item.Path)
+		}
+	}
+
+	// 随机题型 + 作品标签：作品只在 Grid 一侧，应直接走 Grid。
+	chal2, err := engine.GenerateChallengeForTag(ChallengeRandom, DiffEasy, "崩坏：星穹铁道")
+	if err != nil {
+		t.Fatalf("GenerateChallengeForTag(random, 星铁): %v", err)
+	}
+	if chal2.Type != ChallengeGrid || chal2.Tag != "崩坏：星穹铁道" {
+		t.Fatalf("result=%+v", chal2)
+	}
+}

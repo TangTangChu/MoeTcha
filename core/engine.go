@@ -290,7 +290,8 @@ func (e *Engine) pickDistractorsWithRNG(rng *rand.Rand, tag string, need int, di
 
 	var similarPool, regularPool []GridImageMeta
 	for _, img := range all {
-		if hasTag(img.Tags, tag) {
+		// 与正确候选同一判定（内容标签或作品命中），避免同作品图混入干扰池。
+		if matchesGridTarget(img, tag) {
 			continue
 		}
 		if hasAnyTag(img.Tags, similarSet) {
@@ -352,6 +353,16 @@ func hasAnyTag(tags []string, targetSet map[string]struct{}) bool {
 		}
 	}
 	return false
+}
+
+// matchesGridTarget 判断图片是否可作为目标标签的出题候选：
+// 内容标签命中，或作品字段命中（作品作为伪标签参与 Grid 出题）。
+// 与索引的 gridTagIndex 构建谓词保持一致。
+func matchesGridTarget(img GridImageMeta, tag string) bool {
+	if hasTag(img.Tags, tag) {
+		return true
+	}
+	return img.Work != "" && img.Work == tag
 }
 
 // --- Click ---

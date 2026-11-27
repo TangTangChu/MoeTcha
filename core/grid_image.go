@@ -334,7 +334,7 @@ func (e *Engine) selectGeneratedGridImages(
 	correct := make([]GridImageMeta, 0, correctCount)
 	for _, img := range explicitCorrect {
 		id := globalGridImageID(img)
-		if !hasTag(img.Tags, tag) {
+		if !matchesGridTarget(img, tag) {
 			return nil, nil, gridImageRequestError("正确图片 %s 不包含目标标签 %s", id, tag)
 		}
 		if _, exists := selected[id]; exists {
@@ -372,7 +372,7 @@ func (e *Engine) selectGeneratedGridImages(
 	distractors := make([]GridImageMeta, 0, distractorCount)
 	for _, img := range explicitDistractors {
 		id := globalGridImageID(img)
-		if hasTag(img.Tags, tag) {
+		if matchesGridTarget(img, tag) {
 			return nil, nil, gridImageRequestError("干扰图片 %s 包含目标标签 %s", id, tag)
 		}
 		if _, exists := selected[id]; exists {

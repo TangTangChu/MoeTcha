@@ -92,6 +92,11 @@ func (idx *Indexer) BuildFromPacks(packs []Pack) error {
 			for _, tag := range img.Tags {
 				idx.gridTagIndex[tag] = append(idx.gridTagIndex[tag], gid)
 			}
+			// 作品名作为伪标签并入 Grid 标签索引，使作品可像标签一样出题；
+			// 与内容标签同名时只保留标签一侧，避免同一图重复入列。
+			if img.Work != "" && !hasTag(img.Tags, img.Work) {
+				idx.gridTagIndex[img.Work] = append(idx.gridTagIndex[img.Work], gid)
+			}
 			idx.gridBareIDIndex[img.ID] = append(idx.gridBareIDIndex[img.ID], img)
 		}
 
