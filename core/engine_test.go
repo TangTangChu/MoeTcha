@@ -452,3 +452,41 @@ func TestGenerateClickChallengeDifficultyEasy(t *testing.T) {
 		})
 	}
 }
+
+// TestEngineRandomKindWithTag 验证随机题型指定标签时按标签实际归属选择题型。
+func TestEngineRandomKindWithTag(t *testing.T) {
+	engine := NewEngine(buildTestIndexer(t))
+
+	// 「猫」在 Grid 与 Click 两侧都有：随机选择，两种类型都应能出题。
+	seen := map[ChallengeType]bool{}
+	for i := 0; i < 50; i++ {
+		chal, err := engine.GenerateChallengeForTag(ChallengeRandom, DiffEasy, "猫")
+		if err != nil {
+			t.Fatalf("GenerateChallengeForTag(猫) failed: %v", err)
+		}
+		if chal.Tag != "猫" {
+			t.Fatalf("tag = %s, want 猫", chal.Tag)
+		}
+		if chal.Type != ChallengeGrid && chal.Type != ChallengeClick {
+			t.Fatalf("unexpected type %s", chal.Type)
+		}
+		seen[chal.Type] = true
+	}
+	if !seen[ChallengeGrid] || !seen[ChallengeClick] {
+		t.Errorf("expected both types across runs, got %v", seen)
+	}
+
+	// 「鸟」只有 Grid 图片：必须走 Grid。
+	chal, err := engine.GenerateChallengeForTag(ChallengeRandom, DiffEasy, "鸟")
+	if err != nil {
+		t.Fatalf("GenerateChallengeForTag(鸟) failed: %v", err)
+	}
+	if chal.Type != ChallengeGrid {
+		t.Errorf("type = %s, want grid", chal.Type)
+	}
+
+	// 不存在的标签：报错而不是退化为随机标签。
+	if _, err := engine.GenerateChallengeForTag(ChallengeRandom, DiffEasy, "鱼"); err == nil {
+		t.Error("expected error for unknown tag")
+	}
+}

@@ -114,6 +114,23 @@ func (e *Engine) GenerateChallengeForTag(kind ChallengeType, diff Difficulty, ta
 		return e.GenerateGridChallengeForTag(diff, tag)
 	case ChallengeClick:
 		return e.GenerateClickChallengeForTag(diff, tag)
+	case "", ChallengeRandom:
+		// 随机题型按标签实际归属选择题型：两侧都有该标签时随机，只有一侧时用该侧。
+		gridOK := len(e.idx.Load().GetGridImagesByTag(tag)) > 0
+		clickOK := len(e.idx.Load().GetClickImagesByTag(tag)) > 0
+		switch {
+		case gridOK && clickOK:
+			if e.newRNG().Intn(2) == 0 {
+				return e.GenerateGridChallengeForTag(diff, tag)
+			}
+			return e.GenerateClickChallengeForTag(diff, tag)
+		case gridOK:
+			return e.GenerateGridChallengeForTag(diff, tag)
+		case clickOK:
+			return e.GenerateClickChallengeForTag(diff, tag)
+		default:
+			return nil, fmt.Errorf("标签 %s 没有 Grid 或 Click 图片", tag)
+		}
 	default:
 		return nil, fmt.Errorf("%w: %s", ErrUnknownChallengeType, kind)
 	}
