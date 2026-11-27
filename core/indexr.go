@@ -20,9 +20,13 @@ type Indexer struct {
 	clickImages   map[string]ClickImageMeta
 	clickTagIndex map[string][]string
 
-	tagDefs     map[string]TagDef // tag → 定义（跨 pack 合并，冲突时报错）
-	packConfigs map[string]packConfig
-	packCount   int
+	tagDefs      map[string]TagDef              // tag → 定义（跨 pack 合并，冲突时报错）
+	similarIndex map[string][]string            // tag → 生效相似标签：手工 similar ∪ 同维度组内其他标签
+	tagGroups    map[string]map[string]struct{} // 维度组名 → 组内标签集合（跨 pack 合并）
+	tagGroupOf   map[string]string              // 标签 → 所属维度组名
+	works        map[string]struct{}            // 作品集合（grid 图 work 字段）
+	packConfigs  map[string]packConfig
+	packCount    int
 }
 
 func NewIndexer(provider PackProvider) (*Indexer, error) {
@@ -44,6 +48,10 @@ func BuildIndexer(packs []Pack) (*Indexer, error) {
 		clickImages:     make(map[string]ClickImageMeta),
 		clickTagIndex:   make(map[string][]string),
 		tagDefs:         make(map[string]TagDef),
+		similarIndex:    make(map[string][]string),
+		tagGroups:       make(map[string]map[string]struct{}),
+		tagGroupOf:      make(map[string]string),
+		works:           make(map[string]struct{}),
 		packConfigs:     make(map[string]packConfig),
 	}
 
@@ -76,10 +84,26 @@ func (idx *Indexer) BuildFromPacks(packs []Pack) error {
 				}
 				// similar 合并（取并集）
 				merged := mergeSimilar(existing.Similar, def.Similar)
-				idx.tagDefs[tag] = TagDef{Name: existing.Name, Similar: merged}
+				idx.tagDefs[tag] = TagDef{Name: existing.Name, Similar: merged, Implies: existing.Implies}
 				continue
 			}
 			idx.tagDefs[tag] = def
+		}
+
+		// 合并维度分组：同组取并集；同标签跨组冲突直接报错（与单 pack 校验同一语义）。
+		for group, tags := range pack.TagGroups {
+			set, ok := idx.tagGroups[group]
+			if !ok {
+				set = make(map[string]struct{}, len(tags))
+				idx.tagGroups[group] = set
+			}
+			for _, tag := range tags {
+				if prev, ok := idx.tagGroupOf[tag]; ok && prev != group {
+					return fmt.Errorf("pack=%s 标签 %s 同时归属维度 %s 与 %s", packID, tag, prev, group)
+				}
+				idx.tagGroupOf[tag] = group
+				set[tag] = struct{}{}
+			}
 		}
 
 		for _, img := range pack.GridImages {
@@ -94,8 +118,11 @@ func (idx *Indexer) BuildFromPacks(packs []Pack) error {
 			}
 			// 作品名作为伪标签并入 Grid 标签索引，使作品可像标签一样出题；
 			// 与内容标签同名时只保留标签一侧，避免同一图重复入列。
-			if img.Work != "" && !hasTag(img.Tags, img.Work) {
-				idx.gridTagIndex[img.Work] = append(idx.gridTagIndex[img.Work], gid)
+			if img.Work != "" {
+				idx.works[img.Work] = struct{}{}
+				if !hasTag(img.Tags, img.Work) {
+					idx.gridTagIndex[img.Work] = append(idx.gridTagIndex[img.Work], gid)
+				}
 			}
 			idx.gridBareIDIndex[img.ID] = append(idx.gridBareIDIndex[img.ID], img)
 		}
@@ -113,7 +140,37 @@ func (idx *Indexer) BuildFromPacks(packs []Pack) error {
 		}
 	}
 
+	// 相似标签生效值 = 手工 similar ∪ 同维度组内其他标签（末次构建统一推导）。
+	idx.buildSimilarIndex()
 	return nil
+}
+
+// buildSimilarIndex 为全部已知标签（tag_defs 与维度分组）推导生效相似集合。
+// 维度组内的其他成员就是天然的"同维度近似值"干扰源（ACG 属性词如 发色/瞳色），
+// 手工 similar 保留为跨维度的补充覆盖，两者取并集。
+func (idx *Indexer) buildSimilarIndex() {
+	addPeer := func(tag, peer string) {
+		if peer == tag {
+			return
+		}
+		list := idx.similarIndex[tag]
+		if hasTag(list, peer) {
+			return
+		}
+		idx.similarIndex[tag] = append(list, peer)
+	}
+	for tag, def := range idx.tagDefs {
+		for _, s := range def.Similar {
+			addPeer(tag, s)
+		}
+	}
+	for _, tags := range idx.tagGroups {
+		for tag := range tags {
+			for peer := range tags {
+				addPeer(tag, peer)
+			}
+		}
+	}
 }
 
 func mergeSimilar(a, b []string) []string {
@@ -163,11 +220,35 @@ func (idx *Indexer) TagDisplay(tag string) string {
 	return tag
 }
 
+// SimilarTags 返回标签的生效相似集合：手工 similar ∪ 同维度组内其他标签。
 func (idx *Indexer) SimilarTags(tag string) []string {
-	if def, ok := idx.tagDefs[tag]; ok {
-		return def.Similar
+	return idx.similarIndex[tag]
+}
+
+// HasDimension 判断维度分组是否存在（跨 pack 合并后）。
+func (idx *Indexer) HasDimension(group string) bool {
+	_, ok := idx.tagGroups[group]
+	return ok
+}
+
+// DimensionTags 返回维度分组内的全部标签（排序稳定）。
+func (idx *Indexer) DimensionTags(group string) []string {
+	set := idx.tagGroups[group]
+	if len(set) == 0 {
+		return nil
 	}
-	return nil
+	out := make([]string, 0, len(set))
+	for tag := range set {
+		out = append(out, tag)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// IsWork 判断名字是否为索引内出现过的作品名。
+func (idx *Indexer) IsWork(name string) bool {
+	_, ok := idx.works[name]
+	return ok
 }
 
 // --- pack 配置查询：按 tag 所在 pack 中贡献图片最多的 pack 的配置 ---

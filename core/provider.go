@@ -4,6 +4,7 @@ package core
 type TagDef struct {
 	Name    string   `json:"name"`              // 显示名，如 "白毛"
 	Similar []string `json:"similar,omitempty"` // 相似标签列表，用于难度控制
+	Implies []string `json:"implies,omitempty"` // 从属标签：命中本标签的 Grid 图视为同时具有这些标签（如 双马尾→长发）
 }
 
 // GridConfig 网格挑战的 pack 级配置。
@@ -51,17 +52,18 @@ type ClickImageMeta struct {
 }
 
 type Pack struct {
-	ID          string            `json:"-"`
-	PackName    string            `json:"pack_name"`
-	Author      string            `json:"author,omitempty"`
-	Version     string            `json:"version,omitempty"`
-	Description string            `json:"description,omitempty"`
-	TagDefs     map[string]TagDef `json:"tag_defs,omitempty"` // 标签定义表
-	Grid        *GridConfig       `json:"grid,omitempty"`     // 网格挑战配置
-	Click       *ClickConfig      `json:"click,omitempty"`    // 点击挑战配置
-	GridImages  []GridImageMeta   `json:"grid_images"`
-	ClickImages []ClickImageMeta  `json:"click_images"`
-	Extra       map[string]any    `json:"extra,omitempty"`
+	ID          string              `json:"-"`
+	PackName    string              `json:"pack_name"`
+	Author      string              `json:"author,omitempty"`
+	Version     string              `json:"version,omitempty"`
+	Description string              `json:"description,omitempty"`
+	TagDefs     map[string]TagDef   `json:"tag_defs,omitempty"`   // 标签定义表
+	TagGroups   map[string][]string `json:"tag_groups,omitempty"` // 维度分组：组名 → 组内标签（如 发色 → [紫发,金发]），用于维度出题与相似标签自动推导
+	Grid        *GridConfig         `json:"grid,omitempty"`       // 网格挑战配置
+	Click       *ClickConfig        `json:"click,omitempty"`      // 点击挑战配置
+	GridImages  []GridImageMeta     `json:"grid_images"`
+	ClickImages []ClickImageMeta    `json:"click_images"`
+	Extra       map[string]any      `json:"extra,omitempty"`
 }
 
 type PackProvider interface {

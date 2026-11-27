@@ -98,12 +98,17 @@ func loadOnePack(packID, _, metaPath string) (*Pack, error) {
 	if err := validateTagDefs(packID, pack.TagDefs); err != nil {
 		return nil, err
 	}
+	if err := validateTagGroups(packID, pack.TagGroups); err != nil {
+		return nil, err
+	}
 	if err := validateGridConfig(packID, pack.Grid); err != nil {
 		return nil, err
 	}
 	if err := validateClickConfig(packID, pack.Click); err != nil {
 		return nil, err
 	}
+
+	expandImpliedTags(packID, &pack)
 
 	if err := preparePack(packID, filepath.Dir(metaPath), &pack); err != nil {
 		return nil, err
@@ -143,8 +148,88 @@ func validateTagDefs(packID string, defs map[string]TagDef) error {
 				return fmt.Errorf("pack=%s tag_defs[%s].similar 包含自身", packID, tag)
 			}
 		}
+		for _, t := range def.Implies {
+			if t == tag {
+				return fmt.Errorf("pack=%s tag_defs[%s].implies 包含自身", packID, tag)
+			}
+		}
 	}
 	return nil
+}
+
+// validateTagGroups 校验维度分组：组名与组内标签非空，且一个标签只能归属一个组
+// （跨组归属会让"同维度近似值"的相似推导歧义）。
+func validateTagGroups(packID string, groups map[string][]string) error {
+	owner := make(map[string]string, len(groups))
+	for group, tags := range groups {
+		if strings.TrimSpace(group) == "" {
+			return fmt.Errorf("pack=%s tag_groups 中存在空组名", packID)
+		}
+		if len(tags) == 0 {
+			return fmt.Errorf("pack=%s tag_groups[%s] 没有任何标签", packID, group)
+		}
+		for _, tag := range tags {
+			if strings.TrimSpace(tag) == "" {
+				return fmt.Errorf("pack=%s tag_groups[%s] 中存在空标签", packID, group)
+			}
+			if prev, ok := owner[tag]; ok {
+				return fmt.Errorf("pack=%s 标签 %s 同时归属维度 %s 与 %s，一个标签只能属于一个维度", packID, tag, prev, group)
+			}
+			owner[tag] = group
+		}
+	}
+	return nil
+}
+
+// expandImpliedTags 把 tag_defs 中的 implies 关系展开进每张 Grid 图的 tags
+// （传递闭包，环用 visited 集合截断），使"选出所有长发"天然命中仅标注了双马尾的图。
+// 只展开 Grid 图：Click 区域按坐标判分，展开会复制出同矩形区域、干扰区域计数。
+// 未在 tag_defs 中定义的 implied 标签按原样保留（宽松处理，跨 pack 引用合法）。
+func expandImpliedTags(packID string, pack *Pack) {
+	implies := make(map[string][]string, len(pack.TagDefs))
+	for tag, def := range pack.TagDefs {
+		if len(def.Implies) == 0 {
+			continue
+		}
+		implies[tag] = def.Implies
+	}
+	if len(implies) == 0 {
+		return
+	}
+
+	expand := func(tag string, into func(string)) {
+		seen := map[string]struct{}{tag: {}}
+		queue := append([]string{}, implies[tag]...)
+		for len(queue) > 0 {
+			next := queue[0]
+			queue = queue[1:]
+			if _, ok := seen[next]; ok {
+				continue
+			}
+			seen[next] = struct{}{}
+			into(next)
+			queue = append(queue, implies[next]...)
+		}
+	}
+
+	for i := range pack.GridImages {
+		img := &pack.GridImages[i]
+		has := make(map[string]struct{}, len(img.Tags))
+		for _, tag := range img.Tags {
+			has[tag] = struct{}{}
+		}
+		expanded := append([]string{}, img.Tags...)
+		for _, tag := range img.Tags {
+			expand(tag, func(implied string) {
+				if _, ok := has[implied]; ok {
+					return
+				}
+				has[implied] = struct{}{}
+				expanded = append(expanded, implied)
+			})
+		}
+		img.Tags = expanded
+	}
 }
 
 // --- grid / click 配置校验 ---
