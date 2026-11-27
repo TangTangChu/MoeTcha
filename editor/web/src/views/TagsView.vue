@@ -55,15 +55,18 @@ const visibleTags = computed(() => {
 });
 
 const activeDefined = computed(() => Boolean(active.value?.defined));
+const activeGroup = computed(() => (activeKey.value ? (index.groupOwner.value.get(activeKey.value) ?? "") : ""));
 const activeUsageCount = computed(() => {
     const usage = active.value;
     if (!usage) return 0;
-    return usage.gridCount + usage.clickCount + usage.similarCount;
+    let count = usage.gridCount + usage.clickCount + usage.similarCount + usage.impliesCount;
+    if (activeGroup.value) count += 1;
+    return count;
 });
 
 const renameImpact = computed(() => {
     const key = active.value?.key;
-    if (!key) return { files: 0, regions: 0, similar: 0 };
+    if (!key) return { files: 0, regions: 0, similar: 0, implies: 0, groups: 0 };
     let files = 0;
     let regions = 0;
     for (const image of pack.meta.grid_images) {
@@ -73,8 +76,14 @@ const renameImpact = computed(() => {
         for (const region of image.regions) if (region.tag === key) regions += 1;
     }
     let similar = 0;
-    for (const def of Object.values(pack.meta.tag_defs)) if (def.similar.includes(key)) similar += 1;
-    return { files, regions, similar };
+    let implies = 0;
+    for (const def of Object.values(pack.meta.tag_defs)) {
+        if (def.similar.includes(key)) similar += 1;
+        if ((def.implies ?? []).includes(key)) implies += 1;
+    }
+    let groups = 0;
+    for (const tags of Object.values(pack.meta.tag_groups ?? {})) if (tags.includes(key)) groups += 1;
+    return { files, regions, similar, implies, groups };
 });
 
 /** 当前标签的校验问题。 */
@@ -96,6 +105,7 @@ function summary(usage: TagUsage): string {
     if (usage.gridCount) parts.push(`Grid ${usage.gridCount}`);
     if (usage.clickCount) parts.push(`Click ${usage.clickCount}`);
     if (usage.similarCount) parts.push(`Similar ${usage.similarCount}`);
+    if (usage.impliesCount) parts.push(`Implies ${usage.impliesCount}`);
     return parts.length ? parts.join(" · ") : "无引用";
 }
 
@@ -141,7 +151,11 @@ function renameKeyOf(name: string): void {
         const def = meta.tag_defs[oldKey];
         if (!def) return;
         delete meta.tag_defs[oldKey];
-        meta.tag_defs[name] = { name: def.name === oldKey ? name : def.name, similar: [...def.similar] };
+        meta.tag_defs[name] = {
+            name: def.name === oldKey ? name : def.name,
+            similar: [...def.similar],
+            implies: [...(def.implies ?? [])],
+        };
         for (const image of meta.grid_images) {
             image.tags = image.tags.map((tag) => (tag === oldKey ? name : tag));
         }
@@ -152,6 +166,14 @@ function renameKeyOf(name: string): void {
         }
         for (const item of Object.values(meta.tag_defs)) {
             item.similar = [...new Set(item.similar.map((tag) => (tag === oldKey ? name : tag)))];
+            if (item.implies) {
+                item.implies = [...new Set(item.implies.map((tag) => (tag === oldKey ? name : tag)))];
+            }
+        }
+        if (meta.tag_groups) {
+            for (const [group, tags] of Object.entries(meta.tag_groups)) {
+                meta.tag_groups[group] = tags.map((tag) => (tag === oldKey ? name : tag));
+            }
         }
     });
     activeKey.value = name;
@@ -176,6 +198,89 @@ function setSimilar(value: string[]): void {
     });
 }
 
+function setImplies(value: string[]): void {
+    if (!active.value) return;
+    const key = active.value.key;
+    mutate((meta) => {
+        const def = meta.tag_defs[key];
+        if (def) def.implies = value;
+    });
+}
+
+// ── 维度分组 ──
+
+const groupEntries = computed(() => Object.entries(pack.meta.tag_groups ?? {}));
+
+const addGroupOpen = ref(false);
+const addGroupName = ref("");
+const addGroupError = ref("");
+
+function openAddGroup(): void {
+    addGroupName.value = "";
+    addGroupError.value = "";
+    addGroupOpen.value = true;
+}
+
+function confirmAddGroup(): void {
+    const name = addGroupName.value.trim();
+    if (!name) {
+        addGroupError.value = "维度名不能为空";
+        return;
+    }
+    if (Object.prototype.hasOwnProperty.call(pack.meta.tag_groups ?? {}, name)) {
+        addGroupError.value = "该维度已存在";
+        return;
+    }
+    mutate((meta) => {
+        if (!meta.tag_groups) meta.tag_groups = {};
+        meta.tag_groups[name] = [];
+    });
+    addGroupOpen.value = false;
+    notify(`已添加维度 ${name}，请为它挑选组内标签`);
+}
+
+function renameGroup(oldName: string, raw: string): void {
+    const name = raw.trim();
+    if (!name || name === oldName) return;
+    if (Object.prototype.hasOwnProperty.call(pack.meta.tag_groups ?? {}, name)) {
+        notify(`维度「${name}」已存在`);
+        return;
+    }
+    mutate((meta) => {
+        const next: Record<string, string[]> = {};
+        for (const [group, tags] of Object.entries(meta.tag_groups ?? {})) {
+            next[group === oldName ? name : group] = tags;
+        }
+        meta.tag_groups = next;
+    }, "tag-groups-rename");
+}
+
+function setGroupTags(group: string, tags: string[]): void {
+    mutate((meta) => {
+        if (!meta.tag_groups) meta.tag_groups = {};
+        meta.tag_groups[group] = tags;
+    });
+}
+
+async function removeGroup(group: string): Promise<void> {
+    const ok = await askConfirm({
+        title: "删除维度",
+        message: `删除维度「${group}」？组内标签本身不会被删除，仅解除归属。`,
+        confirmText: "删除",
+        danger: true,
+    });
+    if (!ok) return;
+    mutate((meta) => {
+        if (!meta.tag_groups) return;
+        const next: Record<string, string[]> = {};
+        for (const [name, tags] of Object.entries(meta.tag_groups)) {
+            if (name !== group) next[name] = tags;
+        }
+        meta.tag_groups = next;
+    });
+    notify(`已删除维度 ${group}`);
+}
+
 function defineDangling(): void {
     if (!active.value) return;
     const key = active.value.key;
@@ -189,7 +294,7 @@ async function removeTag(): Promise<void> {
     const usage = active.value;
     if (!usage) return;
     if (activeUsageCount.value > 0) {
-        notify(`无法删除「${usage.key}」：仍被 ${summary(usage)} 引用`);
+        notify(`无法删除「${usage.key}」：仍被 ${summary(usage)}${activeGroup.value ? ` 及维度「${activeGroup.value}」` : ""} 引用`);
         return;
     }
     const ok = await askConfirm({
@@ -201,6 +306,11 @@ async function removeTag(): Promise<void> {
     if (!ok) return;
     mutate((meta) => {
         delete meta.tag_defs[usage.key];
+        if (meta.tag_groups) {
+            for (const [group, tags] of Object.entries(meta.tag_groups)) {
+                meta.tag_groups[group] = tags.filter((tag) => tag !== usage.key);
+            }
+        }
     });
     notify(`已删除标签 ${usage.key}`);
 }
@@ -347,6 +457,12 @@ function goToImage(kind: "grid" | "click", file: string): void {
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-lg font-semibold">{{ active.key }}</h2>
                         <span class="text-xs text-on-background/40">{{ activeDefined ? "已定义" : "未定义" }}</span>
+                        <span
+                            v-if="activeGroup"
+                            class="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary"
+                        >
+                            维度：{{ activeGroup }}
+                        </span>
                         <div class="ml-auto flex items-center gap-1">
                             <AnriButton v-if="activeDefined" variant="ghost" size="sm" @click="openRename">
                                 修改 key
@@ -392,6 +508,19 @@ function goToImage(kind: "grid" | "click", file: string): void {
                                 :describe="describe"
                                 @update:model-value="setSimilar"
                             />
+                        </div>
+                        <div>
+                            <label class="field-label">从属标签</label>
+                            <TagChipsInput
+                                :model-value="pack.meta.tag_defs[active.key]?.implies ?? []"
+                                :suggestions="similarSuggestions"
+                                placeholder="添加从属标签"
+                                :describe="describe"
+                                @update:model-value="setImplies"
+                            />
+                            <p class="mt-1 text-[11px] text-on-background/40">
+                                命中本标签的 Grid 图同时视为具有这些标签，例如「双马尾」从属于「长发」。
+                            </p>
                         </div>
                     </template>
                 </div>
@@ -458,6 +587,46 @@ function goToImage(kind: "grid" | "click", file: string): void {
             <section v-else class="empty-state">从左侧选择一个标签</section>
         </div>
 
+        <section class="space-y-3 border-t border-on-background/10 pt-6">
+            <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg font-semibold">维度分组</h2>
+                <span class="text-xs text-on-background/40">组内标签互为相似干扰源，并可作为出题维度</span>
+                <AnriButton class="ml-auto" size="sm" variant="ghost" @click="openAddGroup">
+                    <template #icon><PlusIcon class="h-4 w-4" /></template>
+                    添加维度
+                </AnriButton>
+            </div>
+            <div class="space-y-2">
+                <div
+                    v-for="(entry, idx) in groupEntries"
+                    :key="idx"
+                    class="flex flex-wrap items-start gap-2 lg:flex-nowrap"
+                >
+                    <AnriInput
+                        class="w-36 shrink-0"
+                        :model-value="entry[0]"
+                        placeholder="维度名，如：发色"
+                        @update:model-value="(name) => renameGroup(entry[0], name)"
+                    />
+                    <TagChipsInput
+                        class="min-w-0 flex-1"
+                        :model-value="entry[1]"
+                        :suggestions="index.definedKeys.value"
+                        :describe="describe"
+                        placeholder="添加组内标签"
+                        @update:model-value="(value) => setGroupTags(entry[0], value)"
+                    />
+                    <AnriButton variant="ghost" size="sm" class="shrink-0" @click="removeGroup(entry[0])">
+                        <template #icon><TrashIcon class="h-4 w-4" /></template>
+                        <span class="sr-only">删除维度 {{ entry[0] }}</span>
+                    </AnriButton>
+                </div>
+                <p v-if="groupEntries.length === 0" class="text-xs text-on-background/40">
+                    尚未配置维度分组。例如把 紫发/金发/白发 归入「发色」，hard 难度会优先用同维度标签做干扰图。
+                </p>
+            </div>
+        </section>
+
         <AnriDialog v-model="addOpen" max-width="sm" @close="addOpen = false">
             <form class="space-y-4 p-6" @submit.prevent="confirmAdd">
                 <h2 class="text-base font-semibold">添加标签</h2>
@@ -478,7 +647,7 @@ function goToImage(kind: "grid" | "click", file: string): void {
                         改名会同步更新 {{ renameImpact.files }} 张 Grid 图、{{ renameImpact.regions }} 个区域、{{
                             renameImpact.similar
                         }}
-                        处相似引用。
+                        处相似引用、{{ renameImpact.implies }} 处从属引用与 {{ renameImpact.groups }} 处维度归属。
                     </p>
                 </div>
                 <AnriInput v-model="renameKey" placeholder="新的标签 key" />
@@ -486,6 +655,18 @@ function goToImage(kind: "grid" | "click", file: string): void {
                 <div class="flex justify-end gap-2">
                     <AnriButton variant="ghost" size="sm" @click="renameOpen = false">取消</AnriButton>
                     <AnriButton type="submit" size="sm">改名并同步</AnriButton>
+                </div>
+            </form>
+        </AnriDialog>
+
+        <AnriDialog v-model="addGroupOpen" max-width="sm" @close="addGroupOpen = false">
+            <form class="space-y-4 p-6" @submit.prevent="confirmAddGroup">
+                <h2 class="text-base font-semibold">添加维度</h2>
+                <AnriInput v-model="addGroupName" placeholder="维度名，例如：发色" autofocus />
+                <p v-if="addGroupError" class="text-xs text-primary">{{ addGroupError }}</p>
+                <div class="flex justify-end gap-2">
+                    <AnriButton variant="ghost" size="sm" @click="addGroupOpen = false">取消</AnriButton>
+                    <AnriButton type="submit" size="sm">添加</AnriButton>
                 </div>
             </form>
         </AnriDialog>

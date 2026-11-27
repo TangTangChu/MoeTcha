@@ -818,7 +818,7 @@ function regionCount(file: string): number {
                         <div v-for="row in group.rows" :key="row.index" class="space-y-1">
                             <TagChipsInput
                                 :model-value="row.region.tag ? [row.region.tag] : []"
-                                :suggestions="index.definedKeys.value"
+                                :grouped-suggestions="index.groupedSuggestions.value"
                                 :max-tags="1"
                                 :describe="describe"
                                 placeholder="标签"

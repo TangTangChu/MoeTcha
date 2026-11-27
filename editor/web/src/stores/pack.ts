@@ -11,6 +11,7 @@ export function emptyMeta(): Meta {
         version: "",
         description: "",
         tag_defs: {},
+        tag_groups: {},
         grid: { size: 9, correct_min: 2, correct_max: 4, question: "请选出所有「{tag}」" },
         click: { question: "请点击图中{count}「{tag}」", count: 0 },
         grid_images: [],

@@ -363,7 +363,7 @@ async function removeImage(name: string): Promise<void> {
 
                     <TagChipsInput
                         :model-value="card.image.tags"
-                        :suggestions="index.definedKeys.value"
+                        :grouped-suggestions="index.groupedSuggestions.value"
                         :describe="describe"
                         :invalid="card.image.tags.length === 0"
                         placeholder="添加标签"

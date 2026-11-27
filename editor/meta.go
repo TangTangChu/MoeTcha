@@ -24,6 +24,7 @@ type Meta struct {
 	Version     string                 `json:"version,omitempty"`
 	Description string                 `json:"description,omitempty"`
 	TagDefs     map[string]core.TagDef `json:"tag_defs"`
+	TagGroups   map[string][]string    `json:"tag_groups,omitempty"`
 	Grid        *core.GridConfig       `json:"grid,omitempty"`
 	Click       *core.ClickConfig      `json:"click,omitempty"`
 	GridImages  []core.GridImageMeta   `json:"grid_images"`
@@ -33,7 +34,7 @@ type Meta struct {
 // metaKeyOrder 是写入 meta.json 时的字段顺序，固定下来便于阅读 diff。
 var metaKeyOrder = []string{
 	"pack_name", "author", "version", "description",
-	"tag_defs", "grid", "click", "grid_images", "click_images",
+	"tag_defs", "tag_groups", "grid", "click", "grid_images", "click_images",
 }
 
 var metaKeySet = func() map[string]struct{} {
@@ -62,7 +63,19 @@ func (m *Meta) Normalize() {
 		if def.Similar == nil {
 			def.Similar = []string{}
 		}
+		if def.Implies == nil {
+			def.Implies = []string{}
+		}
 		m.TagDefs[key] = def
+	}
+
+	if m.TagGroups == nil {
+		m.TagGroups = make(map[string][]string)
+	}
+	for group, tags := range m.TagGroups {
+		if tags == nil {
+			m.TagGroups[group] = []string{}
+		}
 	}
 
 	if m.Grid == nil {
@@ -154,6 +167,11 @@ func marshalMeta(m Meta, passthrough map[string]json.RawMessage) ([]byte, error)
 	}
 	if err := add("tag_defs", m.TagDefs); err != nil {
 		return nil, err
+	}
+	if len(m.TagGroups) > 0 {
+		if err := add("tag_groups", m.TagGroups); err != nil {
+			return nil, err
+		}
 	}
 	if m.Grid != nil {
 		if err := add("grid", m.Grid); err != nil {

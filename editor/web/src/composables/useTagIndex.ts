@@ -8,15 +8,23 @@ export interface TagUsage {
     gridCount: number;
     clickCount: number;
     similarCount: number;
+    impliesCount: number;
     gridFiles: string[];
     clickFiles: string[];
     similarFrom: string[];
     unused: boolean;
 }
 
+/** 标签建议的维度分组视图；name 为空表示未分组。 */
+export interface TagSuggestionGroup {
+    name: string;
+    keys: string[];
+}
+
 /**
- * 标签引用索引：key 集合 = 已定义 ∪ 图片引用 ∪ 相似引用，
- * 计数按图片与区域去重。
+ * 标签引用索引：key 集合 = 已定义 ∪ 图片引用 ∪ 相似引用 ∪ 从属引用，
+ * 计数按图片与区域去重。维度分组不产生引用（组员可以未定义），
+ * 通过 groupOwner 单独暴露归属关系。
  */
 export function useTagIndex(meta: () => Meta) {
     const usages = computed<TagUsage[]>(() => {
@@ -24,6 +32,7 @@ export function useTagIndex(meta: () => Meta) {
         const gridFiles = new Map<string, string[]>();
         const clickFiles = new Map<string, string[]>();
         const similarFrom = new Map<string, string[]>();
+        const impliesFrom = new Map<string, string[]>();
 
         for (const image of current.grid_images) {
             const seen = new Set<string>();
@@ -49,9 +58,7 @@ export function useTagIndex(meta: () => Meta) {
             }
         }
 
-        const defined = new Set<string>();
         for (const [key, def] of Object.entries(current.tag_defs ?? {})) {
-            defined.add(key);
             for (const raw of def.similar ?? []) {
                 const similar = raw.trim();
                 if (!similar) continue;
@@ -59,14 +66,29 @@ export function useTagIndex(meta: () => Meta) {
                 list.push(key);
                 similarFrom.set(similar, list);
             }
+            for (const raw of def.implies ?? []) {
+                const implied = raw.trim();
+                if (!implied) continue;
+                const list = impliesFrom.get(implied) ?? [];
+                list.push(key);
+                impliesFrom.set(implied, list);
+            }
         }
 
-        const allKeys = new Set<string>([...defined, ...gridFiles.keys(), ...clickFiles.keys(), ...similarFrom.keys()]);
+        const defined = new Set<string>(Object.keys(current.tag_defs ?? {}));
+        const allKeys = new Set<string>([
+            ...defined,
+            ...gridFiles.keys(),
+            ...clickFiles.keys(),
+            ...similarFrom.keys(),
+            ...impliesFrom.keys(),
+        ]);
         const result: TagUsage[] = [];
         for (const key of allKeys) {
             const grid = gridFiles.get(key) ?? [];
             const click = clickFiles.get(key) ?? [];
             const similar = similarFrom.get(key) ?? [];
+            const implied = impliesFrom.get(key) ?? [];
             const isDefined = defined.has(key);
             result.push({
                 key,
@@ -74,10 +96,16 @@ export function useTagIndex(meta: () => Meta) {
                 gridCount: grid.length,
                 clickCount: click.length,
                 similarCount: similar.length,
+                impliesCount: implied.length,
                 gridFiles: grid,
                 clickFiles: click,
                 similarFrom: similar,
-                unused: isDefined && grid.length === 0 && click.length === 0 && similar.length === 0,
+                unused:
+                    isDefined &&
+                    grid.length === 0 &&
+                    click.length === 0 &&
+                    similar.length === 0 &&
+                    implied.length === 0,
             });
         }
         result.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -102,6 +130,33 @@ export function useTagIndex(meta: () => Meta) {
             .map((usage) => usage.key),
     );
 
+    /** 标签 → 所属维度组名；不在任何组内时无条目。 */
+    const groupOwner = computed(() => {
+        const owner = new Map<string, string>();
+        for (const [group, tags] of Object.entries(meta().tag_groups ?? {})) {
+            for (const tag of tags) {
+                if (tag.trim()) owner.set(tag, group);
+            }
+        }
+        return owner;
+    });
+
+    /** 建议列表的维度分组视图：维度组按 tag_groups 定义顺序在前，未分组的归入 "" 组排最后。 */
+    const groupedSuggestions = computed<TagSuggestionGroup[]>(() => {
+        const owner = groupOwner.value;
+        const buckets = new Map<string, string[]>();
+        for (const key of definedKeys.value) {
+            const group = owner.get(key) ?? "";
+            const bucket = buckets.get(group) ?? [];
+            bucket.push(key);
+            buckets.set(group, bucket);
+        }
+        const defined = Object.keys(meta().tag_groups ?? {}).filter((group) => buckets.has(group));
+        return [...defined, ""]
+            .filter((group) => (buckets.get(group) ?? []).length > 0)
+            .map((group) => ({ name: group, keys: buckets.get(group) ?? [] }));
+    });
+
     const danglingKeys = computed(() => usages.value.filter((usage) => !usage.defined).map((usage) => usage.key));
     const unusedKeys = computed(() => usages.value.filter((usage) => usage.unused).map((usage) => usage.key));
 
@@ -109,5 +164,5 @@ export function useTagIndex(meta: () => Meta) {
         return usage.gridCount + usage.clickCount + usage.similarCount;
     }
 
-    return { usages, map, definedKeys, danglingKeys, unusedKeys };
+    return { usages, map, definedKeys, groupedSuggestions, groupOwner, danglingKeys, unusedKeys };
 }

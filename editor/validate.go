@@ -32,6 +32,14 @@ const (
 	IssueTagSimilarEmpty     = "TAG_SIMILAR_EMPTY"
 	IssueTagSimilarDuplicate = "TAG_SIMILAR_DUPLICATE"
 	IssueTagSimilarMissing   = "TAG_SIMILAR_MISSING"
+	IssueTagImpliesSelf      = "TAG_IMPLIES_SELF"
+	IssueTagImpliesEmpty     = "TAG_IMPLIES_EMPTY"
+	IssueTagImpliesDuplicate = "TAG_IMPLIES_DUPLICATE"
+	IssueTagImpliesMissing   = "TAG_IMPLIES_MISSING"
+	IssueTagGroupEmpty       = "TAG_GROUP_EMPTY"
+	IssueTagGroupTagEmpty    = "TAG_GROUP_TAG_EMPTY"
+	IssueTagGroupTagDup      = "TAG_GROUP_TAG_DUPLICATE"
+	IssueTagGroupTagCross    = "TAG_GROUP_TAG_CROSS"
 	IssueGridSizeTooSmall    = "GRID_SIZE_TOO_SMALL"
 	IssueGridMinTooSmall     = "GRID_CORRECT_MIN_TOO_SMALL"
 	IssueGridMaxBelowMin     = "GRID_CORRECT_MAX_BELOW_MIN"
@@ -103,6 +111,59 @@ func Validate(m Meta, dir string, dims dimFunc) []Issue {
 			if _, ok := m.TagDefs[similar]; !ok {
 				add(scope, IssueTagSimilarMissing, fmt.Sprintf("标签「%s」引用了不存在的相似标签「%s」", key, similar), target)
 			}
+		}
+		seenImp := make(map[string]struct{}, len(def.Implies))
+		for _, implied := range def.Implies {
+			if strings.TrimSpace(implied) == "" {
+				add(scope, IssueTagImpliesEmpty, fmt.Sprintf("标签「%s」包含空的从属标签", key), target)
+				continue
+			}
+			if implied == key {
+				add(scope, IssueTagImpliesSelf, fmt.Sprintf("标签「%s」不能从属于自己", key), target)
+				continue
+			}
+			if _, dup := seenImp[implied]; dup {
+				add(scope, IssueTagImpliesDuplicate, fmt.Sprintf("标签「%s」包含重复的从属标签「%s」", key, implied), target)
+				continue
+			}
+			seenImp[implied] = struct{}{}
+			if _, ok := m.TagDefs[implied]; !ok {
+				add(scope, IssueTagImpliesMissing, fmt.Sprintf("标签「%s」从属于未定义的标签「%s」", key, implied), target)
+			}
+		}
+	}
+
+	// ── 维度分组 ──
+	groupKeys := make([]string, 0, len(m.TagGroups))
+	for group := range m.TagGroups {
+		groupKeys = append(groupKeys, group)
+	}
+	sort.Strings(groupKeys)
+	groupOwner := make(map[string]string, len(m.TagGroups))
+	for _, group := range groupKeys {
+		tags := m.TagGroups[group]
+		scope := fmt.Sprintf("tag_groups[%s]", group)
+		target := &Target{Kind: "pack"}
+		if len(tags) == 0 {
+			add(scope, IssueTagGroupEmpty, fmt.Sprintf("维度「%s」没有任何标签", group), target)
+			continue
+		}
+		seen := make(map[string]struct{}, len(tags))
+		for _, tag := range tags {
+			if strings.TrimSpace(tag) == "" {
+				add(scope, IssueTagGroupTagEmpty, fmt.Sprintf("维度「%s」包含空标签", group), target)
+				continue
+			}
+			if _, dup := seen[tag]; dup {
+				add(scope, IssueTagGroupTagDup, fmt.Sprintf("维度「%s」包含重复标签「%s」", group, tag), target)
+				continue
+			}
+			seen[tag] = struct{}{}
+			if prev, ok := groupOwner[tag]; ok && prev != group {
+				add(scope, IssueTagGroupTagCross, fmt.Sprintf("标签「%s」同时归属维度「%s」与「%s」，一个标签只能属于一个维度", tag, prev, group), target)
+				continue
+			}
+			groupOwner[tag] = group
 		}
 	}
 

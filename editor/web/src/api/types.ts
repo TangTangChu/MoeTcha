@@ -1,6 +1,8 @@
 export interface TagDef {
     name: string;
     similar: string[];
+    /** 从属标签：命中本标签的 Grid 图视为同时具有这些标签（如 双马尾→长发）；旧包缺省视为未填 */
+    implies?: string[];
 }
 
 export interface GridConfig {
@@ -44,6 +46,8 @@ export interface Meta {
     version?: string;
     description?: string;
     tag_defs: Record<string, TagDef>;
+    /** 维度分组：组名 → 组内标签（发色 → [紫发,金发]）；组内标签互为相似干扰源，并可作为出题维度 */
+    tag_groups?: Record<string, string[]>;
     grid?: GridConfig;
     click?: ClickConfig;
     grid_images: GridImageMeta[];
