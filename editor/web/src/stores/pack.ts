@@ -65,6 +65,20 @@ export const orphanFiles = computed(() => {
     return pack.files.filter((file) => !referencedFiles.value.has(file.name.toLowerCase()));
 });
 
+/** 包内已使用过的作品名，供「作品」输入做候选。 */
+export const workOptions = computed(() => {
+    const keys = new Set<string>();
+    for (const img of pack.meta.grid_images) {
+        const work = img.work?.trim();
+        if (work) keys.add(work);
+    }
+    for (const img of pack.meta.click_images) {
+        const work = img.work?.trim();
+        if (work) keys.add(work);
+    }
+    return [...keys].sort((a, b) => a.localeCompare(b, "zh-CN"));
+});
+
 function applyPackData(data: PackData): void {
     pack.id = data.id;
     pack.meta = data.meta;

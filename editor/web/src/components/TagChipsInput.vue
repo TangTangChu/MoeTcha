@@ -9,6 +9,8 @@ const props = withDefaults(
         maxTags?: number;
         placeholder?: string;
         invalid?: boolean;
+        /** 内部输入框的 aria-label；缺省时按 maxTags 推导 */
+        inputLabel?: string;
         describe?: (key: string) => string;
     }>(),
     {
@@ -16,6 +18,7 @@ const props = withDefaults(
         maxTags: 0,
         placeholder: "添加标签…",
         invalid: false,
+        inputLabel: undefined,
         describe: undefined,
     },
 );
@@ -156,7 +159,7 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onDocumentMouseD
                 class="min-w-20 flex-1 bg-transparent px-1 py-0.5 text-xs text-on-background outline-none placeholder:text-on-background/30"
                 :placeholder="hint"
                 role="combobox"
-                :aria-label="maxTags === 1 ? '标签' : '添加标签'"
+                :aria-label="inputLabel ?? (maxTags === 1 ? '标签' : '添加标签')"
                 :aria-expanded="open"
                 aria-autocomplete="list"
                 @focus="open = true"

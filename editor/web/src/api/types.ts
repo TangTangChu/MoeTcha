@@ -18,6 +18,8 @@ export interface ClickConfig {
 export interface GridImageMeta {
     file: string;
     tags: string[];
+    /** 作品来源标注（ACG 原作等）；旧包缺省视为未填 */
+    work?: string;
 }
 
 export interface Region {
@@ -31,6 +33,8 @@ export interface Region {
 export interface ClickImageMeta {
     file: string;
     regions: Region[];
+    /** 作品来源标注（ACG 原作等）；旧包缺省视为未填 */
+    work?: string;
 }
 
 /** meta.json 的结构化视图；未知顶层字段由服务端原样保留，故允许索引签名。 */

@@ -10,7 +10,7 @@ import CropDialog from "../components/CropDialog.vue";
 import IconButton from "../components/IconButton.vue";
 import TagChipsInput from "../components/TagChipsInput.vue";
 import { useTagIndex } from "../composables/useTagIndex";
-import { mutate, openPack, pack, referencedFiles, savePack, upsertFile } from "../stores/pack";
+import { mutate, openPack, pack, referencedFiles, savePack, upsertFile, workOptions } from "../stores/pack";
 import { askConfirm, notify, ui } from "../stores/ui";
 
 const PAGE_SIZE = 24;
@@ -126,6 +126,13 @@ function setTags(indexOfCard: number, tags: string[]): void {
     mutate((meta) => {
         const image = meta.grid_images[indexOfCard];
         if (image) image.tags = tags;
+    });
+}
+
+function setWork(indexOfCard: number, value: string[]): void {
+    mutate((meta) => {
+        const image = meta.grid_images[indexOfCard];
+        if (image) image.work = value[0] ?? "";
     });
 }
 
@@ -344,6 +351,15 @@ async function removeImage(name: string): Promise<void> {
                     </div>
 
                     <p class="truncate text-xs text-on-background/60" :title="card.image.file">{{ card.image.file }}</p>
+
+                    <TagChipsInput
+                        :model-value="card.image.work ? [card.image.work] : []"
+                        :suggestions="workOptions"
+                        :max-tags="1"
+                        placeholder="标注作品"
+                        input-label="作品来源"
+                        @update:model-value="(value) => setWork(card.index, value)"
+                    />
 
                     <TagChipsInput
                         :model-value="card.image.tags"

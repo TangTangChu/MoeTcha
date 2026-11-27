@@ -15,7 +15,7 @@ import IconButton from "../components/IconButton.vue";
 import TagChipsInput from "../components/TagChipsInput.vue";
 import { useHotkeys } from "../composables/useHotkeys";
 import { useTagIndex } from "../composables/useTagIndex";
-import { mutate, openPack, pack, savePack, snapshot, upsertFile } from "../stores/pack";
+import { mutate, openPack, pack, savePack, snapshot, upsertFile, workOptions } from "../stores/pack";
 import { askConfirm, notify, ui } from "../stores/ui";
 
 const props = defineProps<{ id: string }>();
@@ -396,6 +396,15 @@ function setRegionTag(indexOf: number, value: string[]): void {
     });
 }
 
+function setSelectedWork(value: string[]): void {
+    const file = selectedFile.value;
+    const work = value[0] ?? "";
+    mutate((meta) => {
+        const image = meta.click_images.find((item) => item.file === file);
+        if (image) image.work = work;
+    });
+}
+
 function setActiveTag(tag: string): void {
     activeTag.value = activeTag.value === tag ? "" : tag;
 }
@@ -751,6 +760,18 @@ function regionCount(file: string): number {
                 <aside
                     class="space-y-3 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:self-start xl:overflow-y-auto xl:pr-1"
                 >
+                    <div v-if="selectedImage" class="space-y-1.5">
+                        <p class="field-label">作品</p>
+                        <TagChipsInput
+                            :model-value="selectedImage.work ? [selectedImage.work] : []"
+                            :suggestions="workOptions"
+                            :max-tags="1"
+                            placeholder="标注作品"
+                            input-label="作品来源"
+                            @update:model-value="setSelectedWork"
+                        />
+                    </div>
+
                     <div class="flex items-baseline gap-2">
                         <h3 class="text-sm font-medium text-on-background/50">标签分组</h3>
                         <span class="ml-auto text-xs text-on-background/40 tabular-nums"
