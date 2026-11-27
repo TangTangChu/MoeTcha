@@ -296,11 +296,13 @@ async function removeImage(name: string): Promise<void> {
                 v-else
                 class="grid grid-cols-1 items-stretch gap-x-5 gap-y-8 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
             >
+                <!-- isolate 使 -z-10 高亮环不逃出卡片，也令每张卡片成为独立堆叠上下文；
+                     标签输入聚焦时提升整卡层级，候选浮层才能盖住相邻卡片 -->
                 <li
                     v-for="card in cards"
                     :key="card.image.file"
                     :ref="(element) => setCardRef(card.image.file, element as Element | null)"
-                    class="relative isolate flex h-full min-w-0 flex-col gap-2 transition-opacity duration-300"
+                    class="relative isolate flex h-full min-w-0 flex-col gap-2 transition-opacity duration-300 focus-within:z-30"
                     :class="highlight && highlight !== card.image.file ? 'opacity-35' : ''"
                 >
                     <Transition
