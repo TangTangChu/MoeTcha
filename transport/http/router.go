@@ -54,7 +54,13 @@ func (r *Router) registerRoutes() {
 		})
 	})
 	r.Engine.GET("/metrics", APIAuthMiddleware(r.APIAuth.Tokens), func(c *gin.Context) {
-		respondOK(c, http.StatusOK, core.MetricsInstance.Snapshot())
+		snap := core.MetricsInstance.Snapshot()
+		if r.Service != nil && r.Service.SessionStore != nil {
+			if counter, ok := r.Service.SessionStore.(core.SessionCounter); ok {
+				snap["active_sessions"] = int64(counter.ActiveSessions())
+			}
+		}
+		respondOK(c, http.StatusOK, snap)
 	})
 
 	// 未匹配路由统一返回 404 信封，而不是 gin 默认的裸 404。
