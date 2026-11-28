@@ -271,6 +271,11 @@ func (s *Service) newChallenge(
 	resp.Question = chal.Question
 	resp.ExpiresAt = exp.Format(time.RFC3339)
 	MetricsInstance.ChallengesGenerated.Add(1)
+	if chal.Type == ChallengeClick {
+		MetricsInstance.ChallengesClick.Add(1)
+	} else {
+		MetricsInstance.ChallengesGrid.Add(1)
+	}
 	slog.Info("challenge_created", "session_id", sessionID, "type", chal.Type, "tag", chal.Tag)
 	return resp, chal, nil
 }

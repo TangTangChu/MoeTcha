@@ -96,6 +96,23 @@ func (s *MemorySessionStore) Get(id string) (ChallengeSession, bool) {
 	return s.getLocked(id)
 }
 
+// ActiveSessions 统计尚未过期且尝试次数未用尽的 session 数。
+// 过期 session 只在被访问或 Save 触发清扫时才删除，这里按存活条件过滤而非直接取 map 长度。
+func (s *MemorySessionStore) ActiveSessions() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	now := s.clock()
+	for _, ss := range s.sessions {
+		expired := !ss.ExpiresAt.IsZero() && now.After(ss.ExpiresAt)
+		exhausted := ss.MaxAttempts > 0 && ss.Attempts >= ss.MaxAttempts
+		if !expired && !exhausted {
+			n++
+		}
+	}
+	return n
+}
+
 func (s *MemorySessionStore) Delete(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -222,6 +222,19 @@ func (s *SQLiteSessionStore) IncrementAttempt(id string) (ChallengeSession, bool
 	return ss, true
 }
 
+// ActiveSessions 统计尚未过期且尝试次数未用尽的 session 数，与内存 store 的口径一致。
+func (s *SQLiteSessionStore) ActiveSessions() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n int
+	now := s.clock().Unix()
+	s.db.QueryRow(
+		"SELECT COUNT(*) FROM sessions WHERE expires_at >= ? AND (max_attempts <= 0 OR attempts < max_attempts)",
+		now,
+	).Scan(&n)
+	return n
+}
+
 func (s *SQLiteSessionStore) getLocked(id string) (ChallengeSession, bool) {
 	row := s.db.QueryRow(
 		"SELECT id, challenge_json, created_at, expires_at, attempts, max_attempts, ip, user_agent, last_attempt_at FROM sessions WHERE id = ?",

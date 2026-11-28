@@ -22,3 +22,8 @@ type SessionStore interface {
 	Delete(id string) error
 	IncrementAttempt(id string) (ChallengeSession, bool)
 }
+
+// SessionCounter 是可选接口：返回当前存活的 session 数，供 /metrics 展示。
+type SessionCounter interface {
+	ActiveSessions() int
+}
