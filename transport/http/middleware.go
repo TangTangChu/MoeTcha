@@ -12,7 +12,7 @@ import (
 
 func RequestIDMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		rid := c.GetHeader("X-Request-ID")
+		rid := sanitizeRequestID(c.GetHeader("X-Request-ID"))
 		if rid == "" {
 			rid = core.RandomHex(8)
 		}
@@ -20,6 +20,23 @@ func RequestIDMiddleware() gin.HandlerFunc {
 		c.Header("X-Request-ID", rid)
 		c.Next()
 	}
+}
+
+// sanitizeRequestID 校验客户端自带的 request ID：仅字母、数字、短横线与下划线，
+// 长度 1~64。不合规则返回空串，由调用方重新生成，防止任意内容进入响应头与访问日志。
+func sanitizeRequestID(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if len(raw) == 0 || len(raw) > 64 {
+		return ""
+	}
+	for _, r := range raw {
+		switch {
+		case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '-', r == '_':
+		default:
+			return ""
+		}
+	}
+	return raw
 }
 
 func LoggingMiddleware(cfg core.IPResolveConfig) gin.HandlerFunc {
@@ -88,9 +105,10 @@ func CORSMiddleware(cfg core.CORSConfig) gin.HandlerFunc {
 
 		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Token, X-Request-ID")
-		// X-Request-ID 由 RequestIDMiddleware 写入响应头，供客户端排查关联。
-		// 跨域浏览器默认只能读到“简单响应头”，必须显式暴露才能被 fetch 读取。
-		h.Set("Access-Control-Expose-Headers", "X-Request-ID")
+		// X-Request-ID 由 RequestIDMiddleware 写入响应头，供客户端排查关联；
+		// Retry-After 只出现在 429 响应上。跨域浏览器默认只能读到“简单响应头”，
+		// 必须显式暴露才能被 fetch 读取。
+		h.Set("Access-Control-Expose-Headers", "X-Request-ID, Retry-After")
 		h.Set("Access-Control-Max-Age", "600")
 
 		// 预检直接短路，避免命中下游 NoRoute 的 404。

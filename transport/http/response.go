@@ -1,7 +1,9 @@
 package http
 
 import (
+	"math"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -86,6 +88,10 @@ func verifyErrorStatus(code string) int {
 	case core.CodeTooManyAttempts, core.CodeHighFailRatio:
 		// IP 级尝试/失败率封禁属于速率滥用类，语义上与限流一致。
 		return http.StatusTooManyRequests
+	case core.CodeTooFast:
+		// 会话级节流（MinVerifyInterval）：针对单个会话而非 IP 封禁，
+		// 客户端在原会话上稍后重试即可，与 429 的限流语义不同，保持 400。
+		return http.StatusBadRequest
 	case core.CodeTokenInvalid:
 		return http.StatusUnauthorized
 	case core.CodeIPMismatch, core.CodeUAMismatch, core.CodeMissingUA:
@@ -94,5 +100,22 @@ func verifyErrorStatus(code string) int {
 		return http.StatusGone
 	default:
 		return http.StatusBadRequest
+	}
+}
+
+// applyRetryAfter 给 429 类响应附加 Retry-After 头，秒数取自对应策略窗口，
+// 窗口未配置（<=0）时不带该头。
+func applyRetryAfter(c *gin.Context, code string, secure core.SecurePolicy) {
+	var d time.Duration
+	switch code {
+	case core.CodeRateLimited:
+		d = secure.RateLimit.BlockTTL
+	case core.CodeTooManyAttempts:
+		d = secure.MaxAttemptsWindow
+	case core.CodeHighFailRatio:
+		d = secure.FailRatioWindow
+	}
+	if d > 0 {
+		c.Header("Retry-After", strconv.Itoa(int(math.Ceil(d.Seconds()))))
 	}
 }

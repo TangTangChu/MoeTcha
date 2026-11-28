@@ -39,9 +39,17 @@ func (r *Router) handleChallenge(c *gin.Context) {
 	ctx := core.VerifyContext{IP: resolveClientIP(c, r.IPResolve), UserAgent: c.GetHeader("User-Agent"), RequestID: requestIDOf(c)}
 	resp, err := r.Service.NewChallengeWithSpec(spec, ctx)
 	if err != nil {
+		// 引擎侧参数错误可能携带「作品 X 不存在」这类素材库事实，细节只进日志，
+		// 响应统一泛化，避免被用于枚举素材。
+		if errors.Is(err, core.ErrInvalidChallengeParam) {
+			core.Logger.Warn("challenge_param_rejected", "request_id", requestIDOf(c), "error", err.Error())
+		}
 		status, code, msg := classifyChallengeError(err)
 		if status >= 500 {
 			logInternalError(c, err)
+		}
+		if code == CodeRateLimited {
+			applyRetryAfter(c, code, r.Service.Secure)
 		}
 		respondErr(c, status, code, msg)
 		return
@@ -146,7 +154,9 @@ func parseChallengeTagList(raw string) []string {
 
 // classifyChallengeError 区分限流（429）与普通请求错误（400），
 // 内部错误回落 500 但只回显通用信息。
-// 未知挑战类型与无效出题参数是客户端参数错误；组件未初始化归 SERVICE_UNINITIALIZED；
+// 未知挑战类型回显的是客户端自己的 type 取值，无泄露风险，保留细节；
+// 无效出题参数统一泛化——引擎错误信息含「作品 X 不存在」等素材库事实，
+// 回显给客户端等于开放素材枚举，细节由 handler 写入服务端日志；
 // 其余（素材缺失、无可用标签等）是服务端状态问题，归 500 INTERNAL 不回显细节。
 func classifyChallengeError(err error) (status int, code, message string) {
 	if errors.Is(err, core.ErrRateLimited) {
@@ -160,7 +170,7 @@ func classifyChallengeError(err error) (status int, code, message string) {
 		return http.StatusBadRequest, CodeBadRequest, err.Error()
 	}
 	if errors.Is(err, core.ErrInvalidChallengeParam) {
-		return http.StatusBadRequest, CodeBadRequest, err.Error()
+		return http.StatusBadRequest, CodeBadRequest, "出题约束无效或约束下没有可用素材"
 	}
 	if errors.Is(err, core.ErrServiceUninitialized) {
 		return http.StatusInternalServerError, CodeServiceUninitialized, "服务组件未初始化"

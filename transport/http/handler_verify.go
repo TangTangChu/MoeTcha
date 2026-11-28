@@ -38,6 +38,7 @@ func (r *Router) handleVerify(c *gin.Context) {
 		// 请求级失败：会话过期、限流、绑定校验不过等。
 		var ve *core.VerifyError
 		if errors.As(err, &ve) {
+			applyRetryAfter(c, ve.Code, r.Service.Secure)
 			respondErr(c, verifyErrorStatus(ve.Code), ve.Code, ve.Message)
 			return
 		}
