@@ -31,13 +31,15 @@ func (r *Router) handleGridGenerate(c *gin.Context) {
 		if status >= 500 {
 			logInternalError(c, err)
 		}
+		if code == CodeRateLimited {
+			applyRetryAfter(c, code, r.Service.Secure)
+		}
 		respondErr(c, status, code, msg)
 		return
 	}
 
 	assetPath := "/asset/" + url.PathEscape(result.AssetKey)
 	result.AssetURL = absoluteRequestURL(c, assetPath)
-	result.TemporaryFileURL = result.AssetURL
 	respondOK(c, http.StatusOK, result)
 }
 
