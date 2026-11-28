@@ -602,12 +602,14 @@ function goToImage(kind: "grid" | "click", file: string): void {
                     :key="idx"
                     class="flex flex-wrap items-start gap-2 lg:flex-nowrap"
                 >
-                    <AnriInput
-                        class="w-36 shrink-0"
-                        :model-value="entry[0]"
-                        placeholder="维度名，如：发色"
-                        @update:model-value="(name) => renameGroup(entry[0], name)"
-                    />
+                    <!-- AnriInput 的 class 转发到内部 input 而非根元素，定宽需由外层容器控制 -->
+                    <div class="w-36 shrink-0">
+                        <AnriInput
+                            :model-value="entry[0]"
+                            placeholder="维度名，如：发色"
+                            @update:model-value="(name) => renameGroup(entry[0], name)"
+                        />
+                    </div>
                     <TagChipsInput
                         class="min-w-0 flex-1"
                         :model-value="entry[1]"
