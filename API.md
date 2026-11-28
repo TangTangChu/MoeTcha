@@ -31,7 +31,9 @@
 }
 ```
 
-客户端只需判断 `ok`：`true` 读 `data`，`false` 读 `error`。`request_id` 与响应头 `X-Request-ID` 一致，便于排查。
+客户端只需判断 `ok`：`true` 读 `data`，`false` 读 `error`。`request_id` 与响应头 `X-Request-ID` 一致，便于排查。客户端可以自带 `X-Request-ID`，仅限字母、数字、短横线与下划线，最长 64 字符；不合规时服务端忽略并重新生成。
+
+429 类响应（`RATE_LIMITED`、`TOO_MANY_ATTEMPTS`、`HIGH_FAIL_RATIO`）附带 `Retry-After` 头，单位为秒；对应限流窗口未配置时不带该头。
 
 > `/asset/:key` 成功时返回图片二进制（非 JSON），只有失败时才走上面的错误信封。
 
@@ -47,7 +49,7 @@
 
 | 参数 | 说明 |
 | --- | --- |
-| `type` | `grid` / `click`，不传时按其余参数约束下两侧素材的可用性随机选择题型 |
+| `type` | `grid` / `click` / `random`，不传或传 `random` 时按其余参数约束下两侧素材的可用性随机选择题型 |
 | `tag` | 单目标出题域：内容标签或作品名（作品作为伪标签参与 Grid 出题） |
 | `work` | 作品域出题，等价于 `tag=作品名`（仅 `type=grid` 支持） |
 | `dimension` | 维度分组名（素材包 `tag_groups` 的组名），把随机出题的标签池限定到该维度；仅在未指定目标参数时可用 |
@@ -56,7 +58,7 @@
 | `negate` | 反向题：选出/点击**不**命中目标的部分 |
 | `difficulty` | `easy` / `medium` / `hard`，按请求覆盖服务端难度（不影响安全策略） |
 
-参数约束：`tag` / `work` / `tags` 三者互斥；`dimension` 不能与目标参数同用；`work` 与 `match=all` 的多标签组合不支持 `type=click`；`negate` 必须与目标参数搭配使用。取值不合法或约束下没有可用素材时返回 400 `BAD_REQUEST`。
+参数约束：`tag` / `work` / `tags` 三者互斥；`dimension` 不能与目标参数同用；`work` 与 `match=all` 的多标签组合不支持 `type=click`；`negate` 必须与目标参数搭配使用。取值不合法或约束下没有可用素材时返回 400 `BAD_REQUEST`；涉及素材存在性的错误（标签、作品、维度不存在等）只返回泛化提示，不回显具体名称，细节进服务端日志。
 
 ```bash
 curl "http://localhost:8080/challenge"                             # 随机题型
@@ -94,14 +96,34 @@ curl "http://localhost:8080/challenge?dimension=发色"               # 只从�
 
 `expires_at` 是会话过期时间（RFC3339），客户端可据此做倒计时或自动刷新。
 
-> `grid.images[].image_id` 是本次会话内的不透明随机令牌（16 位十六进制，每次请求重新生成），不代表源文件名与素材包结构；客户端原样回传给 `/verify` 即可，不要猜测或构造。管理端点 `/grid/generate` 才返回真实 ID。
+Click 题：
+
+```json
+{
+  "ok": true,
+  "data": {
+    "session_id": "2f0c8e1b9a9c4e1f1a3b2c4d5e6f7788",
+    "type": "click",
+    "question": "请点击所有包含【猫】的区域",
+    "expires_at": "2026-08-01T12:02:00Z",
+    "click": {
+      "image": {"image_id": "e3b0c44298fc1c14", "asset_key": "a1b2c3d4"},
+      "required": 2
+    }
+  },
+  "request_id": "a1b2c3d4",
+  "timestamp": "2026-08-01T12:00:00Z"
+}
+```
+
+> `grid.images[].image_id` 与 `click.image.image_id` 是本次会话内的不透明随机令牌（16 位十六进制，每次请求重新生成），不代表源文件名与素材包结构；客户端原样回传给 `/verify` 即可，不要猜测或构造。管理端点 `/grid/generate` 才返回真实 ID。
 > `token` 仅当配置 `CAPTCHA_TOKEN_ENABLED=true`（启用 Token 签名与绑定）时返回，默认关闭时该字段不出现。
 
 ## POST /verify
 
 提交答案校验。**无论答对答错都返回 HTTP 200**，客户端读 `data.solved` 判断，不要靠 HTTP 状态码。只有请求级失败（会话过期、限流、绑定校验不过等）才返回 4xx。
 
-请求体：`session_id`、`token` 以及 `grid` 或 `click` 对象。`grid` 提交 `image_ids` 数组，`click` 提交 `points` 数组（含 `x`、`y`）。挑战类型由服务端按 session 判定，请求体不需要也不读取 `type` 字段。请求体上限 1MB，超出返回 413 `PAYLOAD_TOO_LARGE`。
+请求体：`session_id`、`token` 以及 `grid` 或 `click` 对象。`grid` 提交 `image_ids` 数组，`click` 提交 `points` 数组（含 `x`、`y`）。挑战类型由服务端按 session 判定，请求体不需要也不读取 `type` 字段；同时携带 `grid` 与 `click` 时，只读取与会话类型匹配的那个，另一个忽略。请求体上限 1MB，超出返回 413 `PAYLOAD_TOO_LARGE`。
 
 ```bash
 curl -X POST "http://localhost:8080/verify" -H "Content-Type: application/json" \
@@ -143,7 +165,9 @@ curl -X POST "http://localhost:8080/verify" -H "Content-Type: application/json" 
 }
 ```
 
-Click 挑战：题目返回的 `click.required` 表示需点击的目标数量，`question` 用 `{count}` 占位符提示（`required>0` 显示具体数量，否则显示「所有」）。点击数必须正好等于 `required`，每个点需落在不同目标区域内。响应里的 `required` 始终是具体正数；「0 表示全部」仅是服务端对未配置场景的内部回退，客户端不会收到 0。难度（`CAPTCHA_DIFFICULTY`）对 grid 调节干扰图相似度；对 click，pack 未显式配置 `count` 时 easy 会减少需点击数量并在题面揭示具体数量，medium/hard 维持点击全部（click 的难度维度弱于 grid，hard 与 medium 均为「点全部」）。
+Click 挑战：题目返回的 `click.required` 表示需点击的目标数量，`question` 用 `{count}` 占位符提示（`required>0` 显示具体数量，否则显示「所有」）。点击数必须正好等于 `required`，每个点需落在不同目标区域内。点击坐标 `x`/`y` 以返回图片为基准，是原点在左上角的像素坐标。响应里的 `required` 始终是具体正数；「0 表示全部」仅是服务端对未配置场景的内部回退，客户端不会收到 0。难度（`CAPTCHA_DIFFICULTY`）对 grid 调节干扰图相似度；对 click，pack 未显式配置 `count` 时 easy 会减少需点击数量并在题面揭示具体数量，medium/hard 维持点击全部（click 的难度维度弱于 grid，hard 与 medium 均为「点全部」）。
+
+每个会话最多可验证 `CAPTCHA_MAX_ATTEMPTS` 次（默认 3），答对后会话立即销毁，答错可留在会话内重试。尝试次数用尽后会话失效，再次提交返回 410 `SESSION_EXPIRED`，与过期的表现一致，此时应重新拉取题目。
 
 ## GET /asset/:key
 
@@ -205,7 +229,6 @@ curl "http://localhost:8080/asset/a1b2c3d4" --output image.webp
     "id": "f4d1...",
     "asset_key": "a1b2c3d4",
     "asset_url": "http://localhost:8080/asset/a1b2c3d4",
-    "temporary_file_url": "http://localhost:8080/asset/a1b2c3d4",
     "content_type": "image/webp",
     "expires_at": "2026-07-28T12:00:00Z",
     "tag": "猫",
@@ -239,15 +262,20 @@ curl "http://localhost:8080/asset/a1b2c3d4" --output image.webp
   "ok": true,
   "data": {
     "challenges_generated": 12,
+    "challenges_grid": 9,
+    "challenges_click": 3,
     "grid_images_generated": 3,
     "verifications_ok": 8,
     "verifications_fail": 2,
-    "assets_served": 20
+    "assets_served": 20,
+    "active_sessions": 2
   },
   "request_id": "a1b2c3d4",
   "timestamp": "2026-08-01T12:00:00Z"
 }
 ```
+
+计数器是进程生命周期内的累计值，重启清零。`active_sessions` 为当前存活的验证码会话数。
 
 ## /healthz
 
@@ -285,7 +313,7 @@ curl -X POST "http://localhost:8080/healthz"
 | PUT | `/api/packs/:id/meta` | 保存整份 meta（先校验，失败 422） |
 | POST | `/api/packs/:id/validate` | 只校验，不写入文件 |
 | POST | `/api/packs/:id/inspect` | 素材包检查：用线上加载器加载并建立索引 |
-| POST | `/api/packs/:id/preview` | `{"kind":"grid"｜"click"｜"random","difficulty":"easy"｜"medium"｜"hard","tag":"可选"}` 真实出一题并返回答案；`random`（或省略）按标签实际归属随机选题型，`tag` 可传内容标签或作品名（图片 `work` 字段），返回体含每个图块的源图文件名 `file` |
+| POST | `/api/packs/:id/preview` | `{"kind":"grid"/"click"/"random","difficulty":"easy"/"medium"/"hard","tag":"可选"}` 真实出一题并返回答案；`random`（或省略）按标签实际归属随机选题型，`tag` 可传内容标签或作品名（图片 `work` 字段），返回体含每个图块的源图文件名 `file` |
 | GET | `/api/preview/asset/:key` | 预览图（内存资产，TTL 同 `CAPTCHA_TTL`） |
 | POST | `/api/packs/:id/images` | multipart 单文件上传，转 WebP（保留尺寸） |
 | GET | `/api/packs/:id/file?name=&w=&v=` | 取图；`w` 存在时返回缩略图 |
@@ -350,7 +378,7 @@ curl -X POST "http://localhost:8080/healthz"
 | code | HTTP | 含义 |
 |---|---|---|
 | `EMPTY_SESSION` | 400 | session_id 为空 |
-| `SESSION_EXPIRED` | 410 | 会话不存在或已过期 |
+| `SESSION_EXPIRED` | 410 | 会话不存在、已过期或尝试次数用尽 |
 | `TOO_FAST` | 400 | 验证过快 |
 | `MISSING_UA` | 403 | 缺少 User-Agent |
 | `UA_MISMATCH` | 403 | User-Agent 不匹配 |
