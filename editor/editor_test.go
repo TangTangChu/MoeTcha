@@ -325,3 +325,34 @@ func TestMetaWorkFieldBackwardCompat(t *testing.T) {
 		t.Fatalf("work 应被清洗：%q", padded.GridImages[0].Work)
 	}
 }
+
+// TestMetaCharacterField 验证角色字段：没有角色的图片保存时不落盘，
+// 有角色时原样落盘并通过校验，纯空白的角色名在规整后视为未填。
+func TestMetaCharacterField(t *testing.T) {
+	meta, _, err := parseMeta([]byte(`{"pack_name":"x","grid_images":[{"file":"a.webp","tags":["猫"],"character":" "}]}`))
+	if err != nil {
+		t.Fatalf("parseMeta: %v", err)
+	}
+	if meta.GridImages[0].Character != "" {
+		t.Fatalf("纯空白的角色名应规整为未填，got %q", meta.GridImages[0].Character)
+	}
+	raw, err := marshalMeta(meta, nil)
+	if err != nil {
+		t.Fatalf("marshalMeta: %v", err)
+	}
+	if bytes.Contains(raw, []byte(`"character"`)) {
+		t.Fatalf("没有角色的图片不应写入 character：%s", raw)
+	}
+
+	meta.GridImages[0].Character = "白雪"
+	if issues := Validate(meta, "", nil); len(issues) != 0 {
+		t.Fatalf("带 character 的合法 meta 不应有校验问题：%+v", issues)
+	}
+	raw, err = marshalMeta(meta, nil)
+	if err != nil {
+		t.Fatalf("marshalMeta: %v", err)
+	}
+	if !bytes.Contains(raw, []byte(`"character": "白雪"`)) {
+		t.Fatalf("character 未正确落盘：%s", raw)
+	}
+}

@@ -22,9 +22,10 @@ type ClickConfig struct {
 }
 
 type GridImageMeta struct {
-	File string   `json:"file"`
-	Tags []string `json:"tags"`
-	Work string   `json:"work,omitempty"` // 作品来源标注（ACG 原作等）；旧包缺省视为未填
+	File      string   `json:"file"`
+	Tags      []string `json:"tags"`
+	Work      string   `json:"work,omitempty"`      // 作品来源标注（ACG 原作等）；旧包缺省视为未填
+	Character string   `json:"character,omitempty"` // 角色名，每张图只有一个角色；与作品一样作为伪标签参与 Grid 出题
 
 	ID     string `json:"-"`
 	PackID string `json:"-"`

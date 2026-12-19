@@ -12,8 +12,9 @@ import (
 
 type challengeRequest struct {
 	Type       string `form:"type"`       // grid / click / random（空值视为 random）
-	Tag        string `form:"tag"`        // 单目标：内容标签或作品名
+	Tag        string `form:"tag"`        // 单目标：内容标签、作品名或角色名
 	Work       string `form:"work"`       // 作品域出题（仅 grid）
+	Character  string `form:"character"`  // 角色域出题（仅 grid）
 	Dimension  string `form:"dimension"`  // 维度分组名，限定随机标签池
 	Tags       string `form:"tags"`       // 逗号分隔的多目标复合出题
 	Match      string `form:"match"`      // any / all，tags 的匹配语义
@@ -61,15 +62,54 @@ func (r *Router) handleChallenge(c *gin.Context) {
 // buildChallengeSpec 把查询参数组装为出题约束，完成取值校验与互斥约束检查；
 // 引擎侧还会对素材可用性做二次校验（未知标签、空维度池等）。
 func buildChallengeSpec(req challengeRequest) (core.ChallengeSpec, error) {
+	var tags []string
+	if strings.TrimSpace(req.Tags) != "" {
+		tags = parseChallengeTagList(req.Tags)
+		if len(tags) == 0 {
+			return core.ChallengeSpec{}, fmt.Errorf("tags 不能为空")
+		}
+	}
+	return newChallengeSpec(challengeSpecInput{
+		Kind:       core.ChallengeType(strings.TrimSpace(req.Type)),
+		Tag:        strings.TrimSpace(req.Tag),
+		Work:       strings.TrimSpace(req.Work),
+		Character:  strings.TrimSpace(req.Character),
+		Dimension:  strings.TrimSpace(req.Dimension),
+		Tags:       tags,
+		Match:      strings.TrimSpace(req.Match),
+		Negate:     req.Negate,
+		Difficulty: strings.TrimSpace(req.Difficulty),
+	})
+}
+
+// challengeSpecInput 是出题约束的原始输入，/challenge 的查询参数与编辑器预览的
+// JSON 请求体都先落到这里，再由 newChallengeSpec 统一校验。
+type challengeSpecInput struct {
+	Kind       core.ChallengeType
+	Tag        string
+	Work       string
+	Character  string
+	Dimension  string
+	Tags       []string
+	Match      string
+	Negate     bool
+	Difficulty string
+}
+
+// newChallengeSpec 校验取值并检查互斥约束：目标参数 tag/work/character/tags 四选一，
+// dimension 只在没有目标时可用，Click 侧不支持作品、角色与 all 匹配。
+func newChallengeSpec(in challengeSpecInput) (core.ChallengeSpec, error) {
 	spec := core.ChallengeSpec{
-		Kind:      core.ChallengeType(strings.TrimSpace(req.Type)),
-		Tag:       strings.TrimSpace(req.Tag),
-		Work:      strings.TrimSpace(req.Work),
-		Dimension: strings.TrimSpace(req.Dimension),
-		Negate:    req.Negate,
+		Kind:      in.Kind,
+		Tag:       in.Tag,
+		Work:      in.Work,
+		Character: in.Character,
+		Dimension: in.Dimension,
+		Tags:      in.Tags,
+		Negate:    in.Negate,
 	}
 
-	switch d := strings.ToLower(strings.TrimSpace(req.Difficulty)); d {
+	switch d := strings.ToLower(in.Difficulty); d {
 	case "":
 	case "easy":
 		spec.Difficulty = core.DiffEasy
@@ -81,7 +121,7 @@ func buildChallengeSpec(req challengeRequest) (core.ChallengeSpec, error) {
 		return spec, fmt.Errorf("difficulty 必须为 easy / medium / hard")
 	}
 
-	switch m := strings.ToLower(strings.TrimSpace(req.Match)); m {
+	switch m := strings.ToLower(in.Match); m {
 	case "":
 	case string(core.MatchAny):
 		spec.Match = core.MatchAny
@@ -91,15 +131,8 @@ func buildChallengeSpec(req challengeRequest) (core.ChallengeSpec, error) {
 		return spec, fmt.Errorf("match 必须为 any / all")
 	}
 
-	if strings.TrimSpace(req.Tags) != "" {
-		tags := parseChallengeTagList(req.Tags)
-		if len(tags) == 0 {
-			return spec, fmt.Errorf("tags 不能为空")
-		}
-		if len(tags) > core.MaxChallengeTargets {
-			return spec, fmt.Errorf("tags 最多 %d 个", core.MaxChallengeTargets)
-		}
-		spec.Tags = tags
+	if len(spec.Tags) > core.MaxChallengeTargets {
+		return spec, fmt.Errorf("tags 最多 %d 个", core.MaxChallengeTargets)
 	}
 
 	explicit := 0
@@ -109,26 +142,29 @@ func buildChallengeSpec(req challengeRequest) (core.ChallengeSpec, error) {
 	if spec.Work != "" {
 		explicit++
 	}
+	if spec.Character != "" {
+		explicit++
+	}
 	if spec.Tags != nil {
 		explicit++
 	}
 	if explicit > 1 {
-		return spec, fmt.Errorf("tag、work、tags 只能三选一")
+		return spec, fmt.Errorf("tag、work、character、tags 只能四选一")
 	}
 	if spec.Match != "" && spec.Tags == nil {
 		return spec, fmt.Errorf("match 需与 tags 搭配使用")
 	}
 	if spec.Dimension != "" && explicit > 0 {
-		return spec, fmt.Errorf("dimension 不能与 tag/work/tags 同时使用")
+		return spec, fmt.Errorf("dimension 不能与 tag/work/character/tags 同时使用")
 	}
-	if spec.Work != "" && spec.Kind == core.ChallengeClick {
-		return spec, fmt.Errorf("click 不支持 work 出题")
+	if (spec.Work != "" || spec.Character != "") && spec.Kind == core.ChallengeClick {
+		return spec, fmt.Errorf("click 不支持 work / character 出题")
 	}
 	if len(spec.Tags) > 1 && spec.Match == core.MatchAll && spec.Kind == core.ChallengeClick {
 		return spec, fmt.Errorf("click 不支持 all 匹配")
 	}
 	if spec.Negate && explicit == 0 {
-		return spec, fmt.Errorf("negate 需要指定 tag / work / tags")
+		return spec, fmt.Errorf("negate 需要指定 tag / work / character / tags")
 	}
 	return spec, nil
 }

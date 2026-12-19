@@ -69,14 +69,16 @@ const (
 )
 
 // ChallengeSpec 汇总一次出题的全部可选约束，/challenge 与编辑器预览共用。
-// 字段约束：Tag/Work/Tags 三者互斥；Dimension 仅在未指定目标时生效（限定随机标签池）；
-// Work 与多标签 all 匹配仅 Grid 支持；Negate 反转目标语义（选出/点击不命中的部分）。
+// 字段约束：Tag/Work/Character/Tags 互斥；Dimension 仅在未指定目标时生效（限定随机标签池）；
+// Work 与 Character 仅 Grid 支持（Click 区域没有作品与角色维度）；
+// Work/Character 与多标签 all 匹配仅 Grid 支持；Negate 反转目标语义（选出/点击不命中的部分）。
 type ChallengeSpec struct {
 	Kind       ChallengeType
 	Difficulty Difficulty // 空值由 Service 回落当前难度
 
-	Tag       string    // 单目标：内容标签或作品名（作品经伪标签参与 Grid）
+	Tag       string    // 单目标：内容标签或伪标签（作品名、角色名，经伪标签参与 Grid）
 	Work      string    // 作品域出题（仅 Grid）
+	Character string    // 角色域出题（仅 Grid）
 	Dimension string    // 维度分组名，限定随机标签池
 	Tags      []string  // 多目标复合出题（Grid 为图片集合；Click 为区域标签集合，仅 any）
 	Match     MatchMode // Tags 的匹配语义，空值视为 any
@@ -88,6 +90,8 @@ func (spec ChallengeSpec) targets() []string {
 	switch {
 	case spec.Work != "":
 		return []string{spec.Work}
+	case spec.Character != "":
+		return []string{spec.Character}
 	case len(spec.Tags) > 0:
 		return spec.Tags
 	case spec.Tag != "":
@@ -196,9 +200,12 @@ func (e *Engine) specAvailability(spec ChallengeSpec) (gridOK, clickOK bool, err
 	if spec.Work != "" && !e.idx.Load().IsWork(spec.Work) {
 		return false, false, fmt.Errorf("%w: 作品 %s 不存在", ErrInvalidChallengeParam, spec.Work)
 	}
+	if spec.Character != "" && !e.idx.Load().IsCharacter(spec.Character) {
+		return false, false, fmt.Errorf("%w: 角色 %s 不存在", ErrInvalidChallengeParam, spec.Character)
+	}
 	if spec.Dimension != "" {
 		if len(targets) > 0 {
-			return false, false, fmt.Errorf("%w: dimension 不能与 tag/work/tags 同时使用", ErrInvalidChallengeParam)
+			return false, false, fmt.Errorf("%w: dimension 不能与 tag/work/character/tags 同时使用", ErrInvalidChallengeParam)
 		}
 		if !e.idx.Load().HasDimension(spec.Dimension) {
 			return false, false, fmt.Errorf("%w: 维度分组 %s 不存在", ErrInvalidChallengeParam, spec.Dimension)
@@ -419,7 +426,7 @@ func (e *Engine) generateGridChallenge(spec ChallengeSpec) (*ChallengeInternal, 
 func (e *Engine) validateGridTargets(targets []string, spec ChallengeSpec) error {
 	if spec.Dimension != "" {
 		if len(targets) > 0 {
-			return fmt.Errorf("%w: dimension 不能与 tag/work/tags 同时使用", ErrInvalidChallengeParam)
+			return fmt.Errorf("%w: dimension 不能与 tag/work/character/tags 同时使用", ErrInvalidChallengeParam)
 		}
 		if !e.idx.Load().HasDimension(spec.Dimension) {
 			return fmt.Errorf("%w: 维度分组 %s 不存在", ErrInvalidChallengeParam, spec.Dimension)
@@ -436,8 +443,8 @@ func (e *Engine) validateGridTargets(targets []string, spec ChallengeSpec) error
 	return nil
 }
 
-// gridTagPool 返回随机出题的 Grid 标签池：未指定维度时为全部标签（含作品伪标签），
-// 指定维度时收缩到该维度分组内。
+// gridTagPool 返回随机出题的 Grid 标签池：未指定维度时为全部标签
+// （含作品与角色伪标签），指定维度时收缩到该维度分组内。
 func (e *Engine) gridTagPool(dimension string) ([]string, error) {
 	tags := e.idx.Load().GetAllGridTags()
 	if dimension == "" {
@@ -517,25 +524,17 @@ func (cfg GridConfig) correctPickCount(rng *rand.Rand) int {
 	return lo + rng.Intn(hi-lo+1)
 }
 
-// pickDistractorsWithRNG 按难度为单标签出题从全部 grid 图片中挑选干扰项
-// （/grid/generate 显式选图路径使用）。
-func (e *Engine) pickDistractorsWithRNG(rng *rand.Rand, tag string, need int, diff Difficulty, all []GridImageMeta) []GridImageMeta {
-	similarTags := e.idx.Load().SimilarTags(tag)
-	similarSet := make(map[string]struct{}, len(similarTags)+1)
-	similarSet[tag] = struct{}{}
-	for _, t := range similarTags {
-		similarSet[t] = struct{}{}
-	}
-
+// pickDistractorsWithRNG 按难度为 /grid/generate 的随机选图挑选干扰项：
+// 先剔除命中目标的图片，再按目标的生效相似集合区分相似/常规两类。
+func (e *Engine) pickDistractorsWithRNG(rng *rand.Rand, target gridTarget, need int, diff Difficulty, all []GridImageMeta) []GridImageMeta {
 	pool := make([]GridImageMeta, 0, len(all))
 	for _, img := range all {
-		// 与正确候选同一判定（内容标签或作品命中），避免同作品图混入干扰池。
-		if matchesGridTarget(img, tag) {
+		if target.matches(img) {
 			continue
 		}
 		pool = append(pool, img)
 	}
-	return e.pickDistractorsFromPool(rng, pool, need, diff, similarSet)
+	return e.pickDistractorsFromPool(rng, pool, need, diff, e.gridSimilarSet(target.targets, target.match))
 }
 
 // pickDistractorsFromPool 在给定干扰池内按难度挑选：easy 只用不相似项，
@@ -543,7 +542,7 @@ func (e *Engine) pickDistractorsWithRNG(rng *rand.Rand, tag string, need int, di
 func (e *Engine) pickDistractorsFromPool(rng *rand.Rand, pool []GridImageMeta, need int, diff Difficulty, similarSet map[string]struct{}) []GridImageMeta {
 	var similarPool, regularPool []GridImageMeta
 	for _, img := range pool {
-		if hasAnyTag(img.Tags, similarSet) {
+		if hasAnyGridTarget(img, similarSet) {
 			similarPool = append(similarPool, img)
 		} else {
 			regularPool = append(regularPool, img)
@@ -595,23 +594,26 @@ func (e *Engine) pickDistractorsFromPool(rng *rand.Rand, pool []GridImageMeta, n
 	return out
 }
 
-func hasAnyTag(tags []string, targetSet map[string]struct{}) bool {
-	for _, t := range tags {
-		if _, ok := targetSet[t]; ok {
-			return true
-		}
-	}
-	return false
-}
-
-// matchesGridTarget 判断图片是否可作为目标标签的出题候选：
-// 内容标签命中，或作品字段命中（作品作为伪标签参与 Grid 出题）。
+// matchesGridTarget 判断图片是否可作为目标的出题候选：内容标签命中，
+// 或作品/角色字段命中（二者作为伪标签参与 Grid 出题）。
 // 与索引的 gridTagIndex 构建谓词保持一致。
 func matchesGridTarget(img GridImageMeta, tag string) bool {
 	if hasTag(img.Tags, tag) {
 		return true
 	}
-	return img.Work != "" && img.Work == tag
+	return img.Work == tag || img.Character == tag
+}
+
+// hasAnyGridTarget 判断图片是否命中集合中的任一出题目标（内容标签、作品或角色）。
+func hasAnyGridTarget(img GridImageMeta, targetSet map[string]struct{}) bool {
+	for _, t := range img.Tags {
+		if _, ok := targetSet[t]; ok {
+			return true
+		}
+	}
+	_, work := targetSet[img.Work]
+	_, character := targetSet[img.Character]
+	return work || character
 }
 
 func matchesAnyGridTarget(img GridImageMeta, targets []string) bool {
@@ -649,8 +651,8 @@ func (e *Engine) generateClickChallenge(spec ChallengeSpec) (*ChallengeInternal,
 	idx := e.idx.Load()
 	rng := e.newRNG()
 
-	if spec.Work != "" {
-		return nil, fmt.Errorf("%w: Click 不支持作品域出题（区域标注没有作品维度）", ErrInvalidChallengeParam)
+	if spec.Work != "" || spec.Character != "" {
+		return nil, fmt.Errorf("%w: Click 不支持作品/角色域出题（区域标注没有作品与角色维度）", ErrInvalidChallengeParam)
 	}
 
 	targets := spec.targets()
@@ -783,7 +785,7 @@ func (e *Engine) generateClickChallenge(spec ChallengeSpec) (*ChallengeInternal,
 func (e *Engine) validateClickTargets(targets []string, spec ChallengeSpec) error {
 	if spec.Dimension != "" {
 		if len(targets) > 0 {
-			return fmt.Errorf("%w: dimension 不能与 tag/work/tags 同时使用", ErrInvalidChallengeParam)
+			return fmt.Errorf("%w: dimension 不能与 tag/work/character/tags 同时使用", ErrInvalidChallengeParam)
 		}
 		if !e.idx.Load().HasDimension(spec.Dimension) {
 			return fmt.Errorf("%w: 维度分组 %s 不存在", ErrInvalidChallengeParam, spec.Dimension)

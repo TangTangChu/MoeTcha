@@ -12,7 +12,7 @@ func TestBuildChallengeSpecDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("空请求不应报错: %v", err)
 	}
-	if spec.Kind != "" || spec.Tag != "" || spec.Work != "" || spec.Dimension != "" || spec.Tags != nil {
+	if spec.Kind != "" || spec.Tag != "" || spec.Work != "" || spec.Character != "" || spec.Dimension != "" || spec.Tags != nil {
 		t.Errorf("空请求应产出零值约束, got %+v", spec)
 	}
 }
@@ -40,6 +40,13 @@ func TestBuildChallengeSpecValid(t *testing.T) {
 	if spec.Kind != core.ChallengeGrid || spec.Work != "星梦" || !spec.Negate || spec.Difficulty != core.DiffHard {
 		t.Errorf("spec 字段不符合预期, got %+v", spec)
 	}
+	spec, err = buildChallengeSpec(challengeRequest{Type: "grid", Character: "白毛"})
+	if err != nil {
+		t.Fatalf("合法 character 请求不应报错: %v", err)
+	}
+	if spec.Character != "白毛" {
+		t.Errorf("character 应透传到约束, got %+v", spec)
+	}
 }
 
 func TestBuildChallengeSpecRejections(t *testing.T) {
@@ -50,11 +57,13 @@ func TestBuildChallengeSpecRejections(t *testing.T) {
 	}{
 		{"difficulty 非法", challengeRequest{Difficulty: "extreme"}, "difficulty"},
 		{"match 非法", challengeRequest{Match: "both"}, "match"},
-		{"tag 与 work 互斥", challengeRequest{Tag: "紫发", Work: "星梦"}, "三选一"},
-		{"tag 与 tags 互斥", challengeRequest{Tag: "紫发", Tags: "金发"}, "三选一"},
+		{"tag 与 work 互斥", challengeRequest{Tag: "紫发", Work: "星梦"}, "四选一"},
+		{"tag 与 tags 互斥", challengeRequest{Tag: "紫发", Tags: "金发"}, "四选一"},
+		{"work 与 character 互斥", challengeRequest{Work: "星梦", Character: "白毛"}, "四选一"},
 		{"match 需与 tags 搭配", challengeRequest{Match: "all"}, "搭配"},
 		{"dimension 与 tag 互斥", challengeRequest{Dimension: "发色", Tag: "紫发"}, "dimension"},
 		{"click 不支持 work", challengeRequest{Type: "click", Work: "星梦"}, "不支持 work"},
+		{"click 不支持 character", challengeRequest{Type: "click", Character: "白毛"}, "不支持 work / character"},
 		{"click 不支持 all 多标签", challengeRequest{Type: "click", Tags: "紫发,金发", Match: "all"}, "不支持 all"},
 		{"negate 需要目标", challengeRequest{Negate: true}, "negate"},
 		{"tags 全空", challengeRequest{Tags: " ,,"}, "不能为空"},

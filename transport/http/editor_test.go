@@ -12,7 +12,9 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
+	"moetcha/core"
 	"moetcha/editor"
 )
 
@@ -339,6 +341,109 @@ func TestEditorUploadTooLarge(t *testing.T) {
 	rec := uploadFile(t, srv, "demo", "big.png", pngBytes(t, 64, 64))
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("超大上传应 413，实际 %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestEditorPreviewAndCompose 验证题目预览接受完整出题约束、网格合成走预览图路由。
+func TestEditorPreviewAndCompose(t *testing.T) {
+	store, err := editor.NewStore(editor.Options{Root: t.TempDir(), ThumbDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
+	srv := &editorTestServer{
+		router: NewEditorRouter(EditorRouterConfig{
+			Store:      store,
+			Preview:    editor.NewPreview(store, editor.PreviewConfig{TTL: time.Minute, Difficulty: core.DiffEasy}),
+			Version:    "test",
+			Difficulty: "easy",
+		}),
+		store: store,
+	}
+	srv.json(t, http.MethodPost, "/api/packs", map[string]string{"id": "demo"})
+
+	upload := func(name string) string {
+		rec := uploadFile(t, srv, "demo", name, pngBytes(t, 48, 48))
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("上传 %s 失败：%d %s", name, rec.Code, rec.Body.String())
+		}
+		var envelope struct {
+			Data editor.ImageFile `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return envelope.Data.Name
+	}
+	gridImages := []map[string]any{
+		{"file": upload("a1.png"), "tags": []string{"a"}, "work": "星梦", "character": "白雪"},
+		{"file": upload("a2.png"), "tags": []string{"a"}},
+		{"file": upload("b1.png"), "tags": []string{"b"}},
+		{"file": upload("b2.png"), "tags": []string{"b"}},
+		{"file": upload("c1.png"), "tags": []string{"c"}},
+	}
+	meta := map[string]any{
+		"pack_name":   "演示",
+		"tag_defs":    map[string]any{"a": map[string]any{"name": "a"}, "b": map[string]any{"name": "b"}},
+		"tag_groups":  map[string]any{"类别": []string{"a", "b"}},
+		"grid":        map[string]any{"size": 4, "correct_min": 2, "correct_max": 2},
+		"grid_images": gridImages,
+	}
+	if rec := srv.json(t, http.MethodPut, "/api/packs/demo/meta", meta); rec.Code != http.StatusOK {
+		t.Fatalf("保存失败：%d %s", rec.Code, rec.Body.String())
+	}
+
+	previewOK := func(body any, want string) {
+		t.Helper()
+		rec := srv.json(t, http.MethodPost, "/api/packs/demo/preview", body)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("preview %+v：%d %s", body, rec.Code, rec.Body.String())
+		}
+	}
+	previewOK(map[string]any{"kind": "grid", "tag": "白雪"}, `"tag":"白雪"`)
+	previewOK(map[string]any{"kind": "grid", "tag": "a", "negate": true}, "不是")
+	previewOK(map[string]any{"kind": "grid", "tags": []string{"a", "b"}, "match": "any"}, "或")
+	previewOK(map[string]any{"kind": "grid", "dimension": "类别"}, `"type":"grid"`)
+
+	for name, body := range map[string]map[string]any{
+		"维度与目标互斥":       {"kind": "grid", "tag": "a", "dimension": "类别"},
+		"click 不支持 all": {"kind": "click", "tags": []string{"a", "b"}, "match": "all"},
+		"未知难度":          {"kind": "grid", "difficulty": "insane"},
+	} {
+		if rec := srv.json(t, http.MethodPost, "/api/packs/demo/preview", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s 应 400，实际 %d %s", name, rec.Code, rec.Body.String())
+		}
+	}
+
+	composed := srv.json(t, http.MethodPost, "/api/packs/demo/compose", map[string]any{
+		"tag": "b", "image_count": 4, "correct_count": 2,
+		"rows": 2, "columns": 2, "tile_width": 32, "tile_height": 32, "format": "png", "seed": 3,
+	})
+	if composed.Code != http.StatusOK {
+		t.Fatalf("compose：%d %s", composed.Code, composed.Body.String())
+	}
+	var composeEnvelope struct {
+		Data core.GridImageGenerateResult `json:"data"`
+	}
+	if err := json.Unmarshal(composed.Body.Bytes(), &composeEnvelope); err != nil {
+		t.Fatalf("unmarshal compose: %v", err)
+	}
+	result := composeEnvelope.Data
+	if result.ContentType != "image/png" || !strings.HasPrefix(result.AssetURL, "/api/preview/asset/") {
+		t.Fatalf("合成结果异常：%+v", result)
+	}
+	asset := srv.do(t, http.MethodGet, result.AssetURL, nil, nil)
+	if asset.Code != http.StatusOK || !strings.HasPrefix(asset.Header().Get("Content-Type"), "image/png") {
+		t.Fatalf("取回合成图：%d %s", asset.Code, asset.Header().Get("Content-Type"))
+	}
+
+	for name, body := range map[string]map[string]any{
+		"未知目标":  {"tag": "nope"},
+		"未知维度":  {"dimension": "nope"},
+		"格式不支持": {"tag": "a", "format": "gif"},
+	} {
+		if rec := srv.json(t, http.MethodPost, "/api/packs/demo/compose", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("compose %s 应 400，实际 %d %s", name, rec.Code, rec.Body.String())
+		}
 	}
 }
 

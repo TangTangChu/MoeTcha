@@ -21,10 +21,12 @@ type Indexer struct {
 	clickTagIndex map[string][]string
 
 	tagDefs      map[string]TagDef              // tag → 定义（跨 pack 合并，冲突时报错）
-	similarIndex map[string][]string            // tag → 生效相似标签：手工 similar ∪ 同维度组内其他标签
+	similarIndex map[string][]string            // tag → 生效相似标签：手工 similar ∪ 同维度组内其他标签 ∪ 同作品的其他角色
 	tagGroups    map[string]map[string]struct{} // 维度组名 → 组内标签集合（跨 pack 合并）
 	tagGroupOf   map[string]string              // 标签 → 所属维度组名
 	works        map[string]struct{}            // 作品集合（grid 图 work 字段）
+	characters   map[string]struct{}            // 角色集合（grid 图 character 字段）
+	workChars    map[string][]string            // 作品 → 登场角色（按构建顺序），同作品角色互为相似标签
 	packConfigs  map[string]packConfig
 	packCount    int
 }
@@ -52,6 +54,8 @@ func BuildIndexer(packs []Pack) (*Indexer, error) {
 		tagGroups:       make(map[string]map[string]struct{}),
 		tagGroupOf:      make(map[string]string),
 		works:           make(map[string]struct{}),
+		characters:      make(map[string]struct{}),
+		workChars:       make(map[string][]string),
 		packConfigs:     make(map[string]packConfig),
 	}
 
@@ -116,12 +120,21 @@ func (idx *Indexer) BuildFromPacks(packs []Pack) error {
 			for _, tag := range img.Tags {
 				idx.gridTagIndex[tag] = append(idx.gridTagIndex[tag], gid)
 			}
-			// 作品名作为伪标签并入 Grid 标签索引，使作品可像标签一样出题；
+			// 作品名与角色名作为伪标签并入 Grid 标签索引，使它们可以像标签一样出题；
 			// 与内容标签同名时只保留标签一侧，避免同一图重复入列。
 			if img.Work != "" {
 				idx.works[img.Work] = struct{}{}
 				if !hasTag(img.Tags, img.Work) {
 					idx.gridTagIndex[img.Work] = append(idx.gridTagIndex[img.Work], gid)
+				}
+			}
+			if img.Character != "" {
+				idx.characters[img.Character] = struct{}{}
+				if img.Work != "" && !hasTag(idx.workChars[img.Work], img.Character) {
+					idx.workChars[img.Work] = append(idx.workChars[img.Work], img.Character)
+				}
+				if !hasTag(img.Tags, img.Character) && img.Character != img.Work {
+					idx.gridTagIndex[img.Character] = append(idx.gridTagIndex[img.Character], gid)
 				}
 			}
 			idx.gridBareIDIndex[img.ID] = append(idx.gridBareIDIndex[img.ID], img)
@@ -148,6 +161,7 @@ func (idx *Indexer) BuildFromPacks(packs []Pack) error {
 // buildSimilarIndex 为全部已知标签（tag_defs 与维度分组）推导生效相似集合。
 // 维度组内的其他成员就是天然的"同维度近似值"干扰源（ACG 属性词如 发色/瞳色），
 // 手工 similar 保留为跨维度的补充覆盖，两者取并集。
+// 同一作品下的角色同样互为相似标签：同画风的其余角色是角色题最有价值的近似干扰源。
 func (idx *Indexer) buildSimilarIndex() {
 	addPeer := func(tag, peer string) {
 		if peer == tag {
@@ -168,6 +182,13 @@ func (idx *Indexer) buildSimilarIndex() {
 		for tag := range tags {
 			for peer := range tags {
 				addPeer(tag, peer)
+			}
+		}
+	}
+	for _, names := range idx.workChars {
+		for _, name := range names {
+			for _, peer := range names {
+				addPeer(name, peer)
 			}
 		}
 	}
@@ -248,6 +269,12 @@ func (idx *Indexer) DimensionTags(group string) []string {
 // IsWork 判断名字是否为索引内出现过的作品名。
 func (idx *Indexer) IsWork(name string) bool {
 	_, ok := idx.works[name]
+	return ok
+}
+
+// IsCharacter 判断名字是否为索引内出现过的角色名。
+func (idx *Indexer) IsCharacter(name string) bool {
+	_, ok := idx.characters[name]
 	return ok
 }
 

@@ -95,6 +95,7 @@ func (m *Meta) Normalize() {
 	}
 	for i := range m.GridImages {
 		m.GridImages[i].Work = strings.TrimSpace(m.GridImages[i].Work)
+		m.GridImages[i].Character = strings.TrimSpace(m.GridImages[i].Character)
 		if m.GridImages[i].Tags == nil {
 			m.GridImages[i].Tags = []string{}
 		}

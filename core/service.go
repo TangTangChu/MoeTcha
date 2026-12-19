@@ -164,30 +164,15 @@ func (s *Service) NewChallenge(kind ChallengeType, ctx VerifyContext) (*Challeng
 	return s.NewChallengeWithSpec(ChallengeSpec{Kind: kind}, ctx)
 }
 
-// NewChallengeDetailed 与 NewChallenge 相同，但额外返回内部题目数据
-// （正确答案、区域列表等）。仅供编辑器预览这类受信任的进程内调用，
-// HTTP 层绝不可把它暴露给客户端。
-func (s *Service) NewChallengeDetailed(kind ChallengeType, ctx VerifyContext) (*ChallengeResponse, *ChallengeInternal, error) {
-	return s.NewChallengeDetailedWithSpec(ChallengeSpec{Kind: kind}, ctx)
-}
-
-// NewChallengeForPreview 供编辑器预览使用，可以指定难度与标签；
-// diff 为空时使用服务当前难度，tag 为空时随机选择标签。
-func (s *Service) NewChallengeForPreview(
-	kind ChallengeType,
-	diff Difficulty,
-	tag string,
-	ctx VerifyContext,
-) (*ChallengeResponse, *ChallengeInternal, error) {
-	return s.NewChallengeDetailedWithSpec(ChallengeSpec{Kind: kind, Difficulty: diff, Tag: tag}, ctx)
-}
-
 // NewChallengeWithSpec 按出题约束创建验证码会话；Difficulty 为空时回落当前难度。
 func (s *Service) NewChallengeWithSpec(spec ChallengeSpec, ctx VerifyContext) (*ChallengeResponse, error) {
 	resp, _, err := s.NewChallengeDetailedWithSpec(spec, ctx)
 	return resp, err
 }
 
+// NewChallengeDetailedWithSpec 与 NewChallengeWithSpec 相同，但额外返回内部题目数据
+// （正确答案、区域列表等），Difficulty 为空时回落当前难度。
+// 仅供编辑器预览这类受信任的进程内调用，HTTP 层绝不可把它暴露给客户端。
 func (s *Service) NewChallengeDetailedWithSpec(spec ChallengeSpec, ctx VerifyContext) (*ChallengeResponse, *ChallengeInternal, error) {
 	if spec.Difficulty == "" {
 		spec.Difficulty = s.CurrentDifficulty()
@@ -313,21 +298,21 @@ func (s *Service) GenerateGridImage(req GridImageGenerateRequest, ctx VerifyCont
 		images = append(images, img)
 	}
 
-	composed, placements, err := render.ComposeGrid(images, plan.compose)
+	composed, placements, err := render.ComposeGrid(images, plan.render.compose)
 	if err != nil {
 		return nil, fmt.Errorf("合成 Grid 图片失败: %w", err)
 	}
 
-	if plan.applyRenderer && s.Renderer != nil && s.Renderer.Pipeline != nil {
+	if plan.render.applyRenderer && s.Renderer != nil && s.Renderer.Pipeline != nil {
 		if processed, perr := s.Renderer.Pipeline.Apply(composed); perr == nil && processed != nil {
 			composed = toRGBA(processed)
 		}
 	}
 
 	method := s.gridWebPMethod(composed.Bounds().Dx() * composed.Bounds().Dy())
-	bytes, err := render.EncodeWebP(composed, plan.quality, method)
+	encoded, contentType, err := render.EncodeImage(composed, plan.render.format, plan.render.quality, method)
 	if err != nil {
-		return nil, fmt.Errorf("编码 Grid WebP 失败: %w", err)
+		return nil, fmt.Errorf("编码 Grid 图片失败: %w", err)
 	}
 
 	now := time.Now()
@@ -337,7 +322,7 @@ func (s *Service) GenerateGridImage(req GridImageGenerateRequest, ctx VerifyCont
 	}
 	expiresAt := now.Add(ttl)
 	assetKey, err := s.AssetStore.Save(Asset{
-		Bytes:     bytes,
+		Bytes:     encoded,
 		CreatedAt: now,
 		ExpiresAt: expiresAt,
 	})
@@ -349,11 +334,13 @@ func (s *Service) GenerateGridImage(req GridImageGenerateRequest, ctx VerifyCont
 	result := &GridImageGenerateResult{
 		ID:              RandomHex(16),
 		AssetKey:        assetKey,
-		ContentType:     "image/webp",
+		ContentType:     contentType,
 		CreatedAt:       now,
 		ExpiresAt:       expiresAt,
-		Tag:             plan.tag,
+		Tag:             plan.target.targets[0],
 		TagDisplay:      plan.tagDisplay,
+		Tags:            append([]string(nil), plan.target.targets...),
+		Negate:          plan.target.negate,
 		Question:        plan.question,
 		Difficulty:      plan.difficulty,
 		Seed:            plan.seed,
@@ -363,40 +350,47 @@ func (s *Service) GenerateGridImage(req GridImageGenerateRequest, ctx VerifyCont
 		CorrectImageIDs: append([]string(nil), plan.correctImageIDs...),
 		Width:           composed.Bounds().Dx(),
 		Height:          composed.Bounds().Dy(),
-		Rows:            plan.compose.Rows,
-		Columns:         plan.compose.Columns,
-		TileWidth:       plan.compose.TileWidth,
-		TileHeight:      plan.compose.TileHeight,
-		Gap:             plan.compose.Gap,
-		Padding:         plan.compose.Padding,
-		Fit:             plan.compose.Fit,
-		Background:      formatGridColor(plan.compose.Background),
-		Quality:         plan.quality,
+		Rows:            plan.render.compose.Rows,
+		Columns:         plan.render.compose.Columns,
+		TileWidth:       plan.render.compose.TileWidth,
+		TileHeight:      plan.render.compose.TileHeight,
+		TileRadius:      plan.render.compose.TileRadius,
+		Gap:             plan.render.compose.Gap,
+		Padding:         plan.render.compose.Padding,
+		Fit:             plan.render.compose.Fit,
+		Background:      formatGridColor(plan.render.compose.Background),
+		Format:          plan.render.format,
+		Quality:         plan.render.quality,
 		Shuffle:         plan.shuffle,
-		ShowLabels:      plan.compose.ShowLabels,
-		LabelScale:      plan.compose.LabelScale,
-		LabelPosition:   plan.compose.LabelPosition,
-		LabelColor:      formatGridColor(plan.compose.LabelForeground),
-		LabelBackground: formatGridColor(plan.compose.LabelBackground),
-		ApplyRenderer:   plan.applyRenderer,
+		ShowLabels:      plan.render.compose.ShowLabels,
+		LabelScale:      plan.render.compose.LabelScale,
+		LabelPosition:   plan.render.compose.LabelPosition,
+		LabelColor:      formatGridColor(plan.render.compose.LabelForeground),
+		LabelBackground: formatGridColor(plan.render.compose.LabelBackground),
+		ApplyRenderer:   plan.render.applyRenderer,
 		Tiles:           make([]GridImageGeneratedTile, 0, len(plan.tiles)),
 	}
 	if result.ID == "" {
 		result.ID = assetKey
 	}
+	if len(plan.target.targets) > 1 {
+		result.Match = plan.target.match
+	}
 
 	for i, tile := range plan.tiles {
 		placement := placements[i]
 		result.Tiles = append(result.Tiles, GridImageGeneratedTile{
-			Number:  placement.Number,
-			ImageID: globalGridImageID(tile.meta),
-			File:    tile.meta.File,
-			Tags:    append([]string(nil), tile.meta.Tags...),
-			Correct: tile.correct,
-			X:       placement.X,
-			Y:       placement.Y,
-			Width:   placement.Width,
-			Height:  placement.Height,
+			Number:    placement.Number,
+			ImageID:   globalGridImageID(tile.meta),
+			File:      tile.meta.File,
+			Tags:      append([]string(nil), tile.meta.Tags...),
+			Work:      tile.meta.Work,
+			Character: tile.meta.Character,
+			Correct:   tile.correct,
+			X:         placement.X,
+			Y:         placement.Y,
+			Width:     placement.Width,
+			Height:    placement.Height,
 		})
 	}
 	return result, nil

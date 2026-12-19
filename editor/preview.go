@@ -55,7 +55,10 @@ type PreviewResult struct {
 	Click     *PreviewClick `json:"click,omitempty"`
 }
 
-// Preview 用单包索引、内存存储与线上渲染管线生成一道真题。
+// previewAssetPath 是预览图的取图路由前缀，合成结果用它拼出 asset_url。
+const previewAssetPath = "/api/preview/asset/"
+
+// Preview 用单包索引、内存存储与线上渲染管线生成一道真题或一张合成网格图。
 type Preview struct {
 	store    *Store
 	cfg      PreviewConfig
@@ -81,65 +84,28 @@ func NewPreview(store *Store, cfg PreviewConfig) *Preview {
 	}
 }
 
-// PreviewOptions 是预览参数。kind 可取 grid / click / 空（随机）；
-// difficulty 为空时使用服务配置的难度；tag 为空时随机选择标签。
-type PreviewOptions struct {
-	Kind       string
-	Difficulty string
-	Tag        string
-}
-
-// Generate 为指定素材包生成一道题的预览。
-func (p *Preview) Generate(packID string, opts PreviewOptions) (*PreviewResult, error) {
-	kind := strings.TrimSpace(strings.ToLower(opts.Kind))
+// Generate 为指定素材包生成一道题的预览。目标约束（tag / tags / dimension 等的
+// 互斥关系）由调用方校验，这里只校验题型与难度的取值并负责出题；
+// difficulty 为空时使用服务配置的难度，没有目标时随机选择标签。
+func (p *Preview) Generate(packID string, spec core.ChallengeSpec) (*PreviewResult, error) {
+	kind := core.ChallengeType(strings.TrimSpace(strings.ToLower(string(spec.Kind))))
 	switch kind {
-	case "", "grid", "click", "random":
+	case "", core.ChallengeGrid, core.ChallengeClick, core.ChallengeRandom:
 	default:
 		return nil, fmt.Errorf("未知的挑战类型：%s", kind)
 	}
-
-	difficulty := core.Difficulty(strings.TrimSpace(strings.ToLower(opts.Difficulty)))
-	switch difficulty {
+	spec.Kind = kind
+	switch spec.Difficulty {
 	case "", core.DiffEasy, core.DiffMedium, core.DiffHard:
 	default:
-		return nil, fmt.Errorf("未知的难度：%s", opts.Difficulty)
+		return nil, fmt.Errorf("未知的难度：%s", spec.Difficulty)
 	}
 
-	dir, err := p.store.existingPackDir(packID)
+	service, err := p.service(packID)
 	if err != nil {
 		return nil, err
 	}
-	pack, err := core.LoadPackFromDir(packID, dir)
-	if err != nil {
-		return nil, fmt.Errorf("素材包还不能生成题目：%w", err)
-	}
-	idx, err := core.BuildIndexer([]core.Pack{*pack})
-	if err != nil {
-		return nil, fmt.Errorf("构建索引失败：%w", err)
-	}
-
-	service := &core.Service{
-		Engine:          core.NewEngine(idx),
-		SessionStore:    p.sessions,
-		AssetStore:      p.assets,
-		Renderer:        p.renderer,
-		TTL:             p.cfg.TTL,
-		MaxAttempts:     p.cfg.MaxAttempts,
-		Difficulty:      p.cfg.Difficulty,
-		MaxSourcePixels: p.cfg.MaxSourcePixels,
-		GridWebPMethod:  p.cfg.GridWebPMethod,
-		RenderQuality:   p.cfg.Render.Quality,
-	}
-
-	kindValue := core.ChallengeType(kind)
-	if kind == "random" {
-		kindValue = core.ChallengeRandom
-	}
-	resp, internal, err := service.NewChallengeForPreview(kindValue, difficulty, strings.TrimSpace(opts.Tag), core.VerifyContext{
-		IP:        "127.0.0.1",
-		UserAgent: "moetcha-editor",
-		RequestID: "preview",
-	})
+	resp, internal, err := service.NewChallengeDetailedWithSpec(spec, previewContext)
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +149,55 @@ func (p *Preview) Generate(packID string, opts PreviewOptions) (*PreviewResult, 
 	}
 
 	return result, nil
+}
+
+// Compose 用 /grid/generate 的全部参数合成一张带编号的网格图。
+// 请求参数的错误原样返回（*core.GridImageRequestError），结果的 asset_url 指向预览图路由。
+func (p *Preview) Compose(packID string, req core.GridImageGenerateRequest) (*core.GridImageGenerateResult, error) {
+	service, err := p.service(packID)
+	if err != nil {
+		return nil, err
+	}
+	result, err := service.GenerateGridImage(req, previewContext)
+	if err != nil {
+		return nil, err
+	}
+	result.AssetURL = previewAssetPath + result.AssetKey
+	return result, nil
+}
+
+var previewContext = core.VerifyContext{
+	IP:        "127.0.0.1",
+	UserAgent: "moetcha-editor",
+	RequestID: "preview",
+}
+
+// service 为单个素材包构造与线上配置一致的服务实例。
+func (p *Preview) service(packID string) (*core.Service, error) {
+	dir, err := p.store.existingPackDir(packID)
+	if err != nil {
+		return nil, err
+	}
+	pack, err := core.LoadPackFromDir(packID, dir)
+	if err != nil {
+		return nil, fmt.Errorf("素材包还不能生成题目：%w", err)
+	}
+	idx, err := core.BuildIndexer([]core.Pack{*pack})
+	if err != nil {
+		return nil, fmt.Errorf("构建索引失败：%w", err)
+	}
+	return &core.Service{
+		Engine:          core.NewEngine(idx),
+		SessionStore:    p.sessions,
+		AssetStore:      p.assets,
+		Renderer:        p.renderer,
+		TTL:             p.cfg.TTL,
+		MaxAttempts:     p.cfg.MaxAttempts,
+		Difficulty:      p.cfg.Difficulty,
+		MaxSourcePixels: p.cfg.MaxSourcePixels,
+		GridWebPMethod:  p.cfg.GridWebPMethod,
+		RenderQuality:   p.cfg.Render.Quality,
+	}, nil
 }
 
 // Asset 按 key 取回预览图字节（内存存储，TTL 与 CAPTCHA_TTL 一致）。

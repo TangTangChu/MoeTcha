@@ -76,6 +76,7 @@ func NewEditorRouter(cfg EditorRouterConfig) *EditorRouter {
 		api.POST("/packs/:id/validate", router.handleValidatePack)
 		api.POST("/packs/:id/inspect", router.handleInspectPack)
 		api.POST("/packs/:id/preview", router.handlePreview)
+		api.POST("/packs/:id/compose", router.handleCompose)
 		api.GET("/preview/asset/:key", router.handlePreviewAsset)
 		api.POST("/packs/:id/images", router.handleUploadImage)
 		api.GET("/packs/:id/file", router.handleGetFile)
@@ -266,29 +267,80 @@ func (r *EditorRouter) handleInspectPack(c *gin.Context) {
 	respondOK(c, http.StatusOK, result)
 }
 
-// ───────────────────────── 出题预览 ─────────────────────────
+// ───────────────────────── 出题预览 / 网格合成 ─────────────────────────
+
+// previewRequest 是题目预览的请求体，目标约束与 /challenge 的查询参数同义：
+// tag 与 tags 二选一，dimension 只在没有目标时限定随机池，negate 反转目标语义。
+// 作品与角色经伪标签出题，直接写在 tag / tags 里即可。
+type previewRequest struct {
+	Kind       string   `json:"kind"`
+	Difficulty string   `json:"difficulty"`
+	Tag        string   `json:"tag"`
+	Tags       []string `json:"tags"`
+	Match      string   `json:"match"`
+	Negate     bool     `json:"negate"`
+	Dimension  string   `json:"dimension"`
+}
 
 func (r *EditorRouter) handlePreview(c *gin.Context) {
 	if r.cfg.Preview == nil {
 		respondErr(c, http.StatusNotFound, CodePreviewUnavailable, "未启用预览")
 		return
 	}
-	var req struct {
-		Kind       string `json:"kind"`
-		Difficulty string `json:"difficulty"`
-		Tag        string `json:"tag"`
-	}
+	var req previewRequest
 	if !bindJSONBody(c, &req) {
 		return
 	}
-	result, err := r.cfg.Preview.Generate(c.Param("id"), editor.PreviewOptions{
-		Kind:       req.Kind,
-		Difficulty: req.Difficulty,
+	spec, err := newChallengeSpec(challengeSpecInput{
+		Kind:       core.ChallengeType(strings.TrimSpace(req.Kind)),
 		Tag:        req.Tag,
+		Tags:       req.Tags,
+		Match:      req.Match,
+		Negate:     req.Negate,
+		Dimension:  req.Dimension,
+		Difficulty: req.Difficulty,
 	})
+	if err != nil {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	result, err := r.cfg.Preview.Generate(c.Param("id"), spec)
 	if err != nil {
 		if errors.Is(err, editor.ErrNotFound) || errors.Is(err, editor.ErrBadPath) {
 			respondEditorErr(c, err)
+			return
+		}
+		respondErr(c, http.StatusConflict, CodePreviewUnavailable, err.Error())
+		return
+	}
+	respondOK(c, http.StatusOK, result)
+}
+
+// handleCompose 用 /grid/generate 的请求体在单个素材包上合成网格图；
+// 参数错误回 400，素材不足以合成回 409。
+func (r *EditorRouter) handleCompose(c *gin.Context) {
+	if r.cfg.Preview == nil {
+		respondErr(c, http.StatusNotFound, CodePreviewUnavailable, "未启用预览")
+		return
+	}
+	body, err := readBodyLimited(c, 1<<20)
+	if err != nil {
+		respondEditorErr(c, err)
+		return
+	}
+	var req core.GridImageGenerateRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		respondErr(c, http.StatusBadRequest, CodeBadRequest, "请求体不是合法的合成参数："+err.Error())
+		return
+	}
+	result, err := r.cfg.Preview.Compose(c.Param("id"), req)
+	if err != nil {
+		if errors.Is(err, editor.ErrNotFound) || errors.Is(err, editor.ErrBadPath) {
+			respondEditorErr(c, err)
+			return
+		}
+		if core.IsGridImageRequestError(err) {
+			respondErr(c, http.StatusBadRequest, CodeBadRequest, err.Error())
 			return
 		}
 		respondErr(c, http.StatusConflict, CodePreviewUnavailable, err.Error())

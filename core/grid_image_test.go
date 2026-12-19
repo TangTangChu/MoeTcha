@@ -295,8 +295,8 @@ func TestGridImageLabelScaleAutoFromTileSize(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildGridImagePlan: %v", err)
 	}
-	if plan.compose.LabelScale != 11 {
-		t.Fatalf("auto label_scale for 600px tile=%d, want 11", plan.compose.LabelScale)
+	if plan.render.compose.LabelScale != 11 {
+		t.Fatalf("auto label_scale for 600px tile=%d, want 11", plan.render.compose.LabelScale)
 	}
 }
 
@@ -318,8 +318,8 @@ func TestGridImageLabelScaleExplicitOverridesAuto(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildGridImagePlan: %v", err)
 	}
-	if plan.compose.LabelScale != 2 {
-		t.Fatalf("explicit label_scale=2 overridden to %d", plan.compose.LabelScale)
+	if plan.render.compose.LabelScale != 2 {
+		t.Fatalf("explicit label_scale=2 overridden to %d", plan.render.compose.LabelScale)
 	}
 }
 
