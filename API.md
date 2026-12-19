@@ -50,20 +50,22 @@
 | 参数 | 说明 |
 | --- | --- |
 | `type` | `grid` / `click` / `random`，不传或传 `random` 时按其余参数约束下两侧素材的可用性随机选择题型 |
-| `tag` | 单目标出题域：内容标签或作品名（作品作为伪标签参与 Grid 出题） |
+| `tag` | 单目标出题域：内容标签、作品名或角色名（作品与角色作为伪标签参与 Grid 出题） |
 | `work` | 作品域出题，等价于 `tag=作品名`（仅 `type=grid` 支持） |
+| `character` | 角色域出题，等价于 `tag=角色名`（仅 `type=grid` 支持） |
 | `dimension` | 维度分组名（素材包 `tag_groups` 的组名），把随机出题的标签池限定到该维度；仅在未指定目标参数时可用 |
-| `tags` | 多目标复合出题，逗号分隔，最多 4 个 |
+| `tags` | 多目标复合出题，逗号分隔，最多 4 个，目标同样可以是作品名或角色名 |
 | `match` | `tags` 的匹配语义：`any`（默认）命中任一目标，`all` 需同时命中全部目标 |
 | `negate` | 反向题：选出/点击**不**命中目标的部分 |
 | `difficulty` | `easy` / `medium` / `hard`，按请求覆盖服务端难度（不影响安全策略） |
 
-参数约束：`tag` / `work` / `tags` 三者互斥；`dimension` 不能与目标参数同用；`work` 与 `match=all` 的多标签组合不支持 `type=click`；`negate` 必须与目标参数搭配使用。取值不合法或约束下没有可用素材时返回 400 `BAD_REQUEST`；涉及素材存在性的错误（标签、作品、维度不存在等）只返回泛化提示，不回显具体名称，细节进服务端日志。
+参数约束：`tag` / `work` / `character` / `tags` 四选一；`dimension` 不能与目标参数同用；`work`、`character` 以及 `match=all` 的多目标组合不支持 `type=click`；`negate` 必须与目标参数搭配使用。取值不合法或约束下没有可用素材时返回 400 `BAD_REQUEST`；涉及素材存在性的错误（标签、作品、角色、维度不存在等）只返回泛化提示，不回显具体名称，细节进服务端日志。
 
 ```bash
 curl "http://localhost:8080/challenge"                             # 随机题型
-curl "http://localhost:8080/challenge?type=grid&tag=紫发"           # 限定出题域（标签或作品名）
+curl "http://localhost:8080/challenge?type=grid&tag=紫发"           # 限定出题域（标签、作品名或角色名）
 curl "http://localhost:8080/challenge?work=<作品名>"                # 作品域出题
+curl "http://localhost:8080/challenge?character=<角色名>"           # 角色域出题
 curl "http://localhost:8080/challenge?tags=紫发,碧瞳&match=all"      # 复合题「紫发且碧瞳」
 curl "http://localhost:8080/challenge?tags=紫发,碧瞳"               # 复合题「紫发或碧瞳」
 curl "http://localhost:8080/challenge?tag=金发&negate=true"         # 反向题「不是金发」
@@ -71,6 +73,8 @@ curl "http://localhost:8080/challenge?dimension=发色"               # 只从�
 ```
 
 题面文案：单目标题使用 pack 的 `question` 模板；复合题与否定题使用内置模板，例如「请选出所有『紫发』且『碧瞳』的图片」「请选出所有不是『金发』的图片」。否定 Grid 题的正确答案为全部不命中目标的图片，干扰项只从命中目标的图片中选取；否定 Click 题点击全部不命中的区域。
+
+作品（Grid 图片的 `work`）与角色（`character`，每张图只有一个）作为伪标签参与 Grid 出题：随机出题的目标池与 `tag` / `work` / `character` / `tags` 都可以命中它们，题面沿用 pack 的 `question` 模板。同一作品下的角色互为相似目标，以角色出题时 hard 难度优先选同作品其它角色的图片作干扰项。
 
 成功响应（`data` 内）：
 
@@ -189,7 +193,7 @@ curl "http://localhost:8080/asset/a1b2c3d4" --output image.webp
 
 ## POST /grid/generate
 
-从已加载 Grid 素材合成一张带编号的 WebP 网格图，写入临时 asset。
+从已加载 Grid 素材合成一张带编号的网格图，写入临时 asset。
 
 鉴权：配置了 `API_TOKENS` 时需 `Authorization: Bearer <token>` 或 `X-API-Token: <token>`；未配置时开放（仅适合内网/本地开发）。
 
@@ -201,26 +205,32 @@ curl "http://localhost:8080/asset/a1b2c3d4" --output image.webp
 
 常用参数：
 
-- `tag`：目标标签。正确图片必须包含该标签（图片 `work` 字段与标签同名时同样算命中）；不传则随机选一个 Grid 标签（作品名也在随机池内）。
+- `tag`：单目标，可为内容标签、作品名或角色名（后两者经伪标签命中），与 `tags` 二选一；不传目标参数时随机选一个目标，作品名与角色名也在随机池内。
+- `tags` + `match`：多目标复合出题，语义与 `/challenge` 一致（`any` 默认，`all` 需全部命中）。
+- `negate`：反向合成，不命中目标的图片为正确图片，命中目标的图片充当干扰项；必须与目标参数搭配。
+- `dimension`：维度分组名，把随机目标的池限定到该维度；不能与 `tag` / `tags` 同用。
 - `image_count` 或 `size`：图片数量，默认用 pack 配置。
 - `correct_count`：正确图片数量；不传用 `correct_min/correct_max` 随机。
 - `image_ids`：可选，显式指定全部图片 ID（`pack_id:image_id` 或裸 ID）。
 - `correct_image_ids`：可选，显式指定正确图片，须为 `image_ids` 子集。
 - `correct_numbers`：可选，配合 `image_ids`，按顺序指定 1-based 正确编号。
 - `distractor_image_ids`：可选，固定部分干扰图，其余按 `difficulty` 补齐。
+- `exclude_image_ids`：可选，随机选图时排除的图片 ID；显式选图时忽略。
 - `rows`、`columns`（或 `cols`）：布局行列；不传自动选接近正方形的布局。
 - `tile_width`、`tile_height`、`gap`、`padding`：尺寸参数，默认 tile `160x160`。
+- `tile_radius`：图块圆角半径，默认 0；上限 256，且不超过图块短边的一半。
 - `fit`：`cover`/`contain`/`stretch`，默认 `cover`。
 - `show_labels`、`label_scale`、`label_position`：编号绘制，编号从 1 开始。
 - `background`、`label_color`、`label_background`：支持 `#RGB`/`#RGBA`/`#RRGGBB`/`#RRGGBBAA` 及少量颜色名。
+- `format`：`webp`（默认）/ `png` / `jpeg`，`content_type` 随之变化；JPEG 不支持透明，透明背景会合成到白底。
 - `shuffle`：合成前是否打乱，默认 `true`；显式编号场景通常设 `false`。
-- `quality`：WebP 质量 1~100，默认 80。
+- `quality`：WebP / JPEG 质量 1~100，默认 80；PNG 忽略。
 - `difficulty`：`easy`/`medium`/`hard`。
 - `seed`：随机种子，便于复现。
 - `apply_renderer`：是否应用渲染/干扰管线，默认 `true`。
 - `temporary_ttl_seconds`：临时 asset 生命周期（秒），0 用默认 TTL（`CAPTCHA_TTL`），最大 86400；过期语义见「GET /asset/:key」一节。
 
-成功响应（`data` 内，`correct_numbers` 与每个 tile 的 `number` 均为 1-based）：
+成功响应（`data` 内，`correct_numbers` 与每个 tile 的 `number` 均为 1-based；`match` 仅在多目标时返回）：
 
 ```json
 {
@@ -233,6 +243,8 @@ curl "http://localhost:8080/asset/a1b2c3d4" --output image.webp
     "expires_at": "2026-07-28T12:00:00Z",
     "tag": "猫",
     "tag_display": "猫",
+    "tags": ["猫"],
+    "negate": false,
     "question": "请选出所有「猫」",
     "image_count": 4,
     "correct_count": 2,
@@ -240,9 +252,10 @@ curl "http://localhost:8080/asset/a1b2c3d4" --output image.webp
     "correct_image_ids": ["animals:cat_01", "animals:cat_02"],
     "width": 376, "height": 376,
     "rows": 2, "columns": 2,
-    "tile_width": 180, "tile_height": 180, "gap": 8, "padding": 8,
+    "tile_width": 180, "tile_height": 180, "tile_radius": 0, "gap": 8, "padding": 8,
+    "format": "webp",
     "tiles": [
-      {"number": 1, "image_id": "animals:cat_01", "file": "cat_01.webp", "tags": ["猫"], "correct": true, "x": 8, "y": 8, "width": 180, "height": 180}
+      {"number": 1, "image_id": "animals:cat_01", "file": "cat_01.webp", "work": "喵之家", "character": "小喵", "tags": ["猫"], "correct": true, "x": 8, "y": 8, "width": 180, "height": 180}
     ]
   },
   "request_id": "a1b2c3d4",
@@ -313,8 +326,9 @@ curl -X POST "http://localhost:8080/healthz"
 | PUT | `/api/packs/:id/meta` | 保存整份 meta（先校验，失败 422） |
 | POST | `/api/packs/:id/validate` | 只校验，不写入文件 |
 | POST | `/api/packs/:id/inspect` | 素材包检查：用线上加载器加载并建立索引 |
-| POST | `/api/packs/:id/preview` | `{"kind":"grid"/"click"/"random","difficulty":"easy"/"medium"/"hard","tag":"可选"}` 真实出一题并返回答案；`random`（或省略）按标签实际归属随机选题型，`tag` 可传内容标签或作品名（图片 `work` 字段），返回体含每个图块的源图文件名 `file` |
+| POST | `/api/packs/:id/preview` | 真实出一题并返回答案。请求体：`kind`（`grid`/`click`/`random`，省略为 `random`）、`difficulty`（`easy`/`medium`/`hard`，省略用服务配置）以及与 `/challenge` 同义的目标字段 `tag` / `work` / `character` / `tags` / `match` / `negate` / `dimension`（`tags` 为数组）；约束不满足返回 400 `BAD_REQUEST`。`random` 按标签实际归属随机选题型；返回体含题面、目标 `tag` 与每个图块的源图文件名 `file` |
 | GET | `/api/preview/asset/:key` | 预览图（内存资产，TTL 同 `CAPTCHA_TTL`） |
+| POST | `/api/packs/:id/compose` | 请求体与 `/grid/generate` 相同（上限 1MB），用线上渲染管线合成一张网格图；`asset_url` 指向 `/api/preview/asset/:key`，返回体另含 `tags`、`match`、`negate`、`tile_radius`、`format` 与每个 tile 的 `work` / `character`。参数错误返回 400 `BAD_REQUEST`，素材不足返回 409 `PREVIEW_UNAVAILABLE` |
 | POST | `/api/packs/:id/images` | multipart 单文件上传，转 WebP（保留尺寸） |
 | GET | `/api/packs/:id/file?name=&w=&v=` | 取图；`w` 存在时返回缩略图 |
 | GET | `/api/packs/:id/original?name=` | 取景原图（缺失时自动由当前图片生成） |
@@ -352,6 +366,7 @@ curl -X POST "http://localhost:8080/healthz"
 | `UNSUPPORTED_MEDIA` | 415 | 不是受支持的图片 |
 | `IMAGE_DECODE_FAILED` | 422 | 图片无法解码 |
 | `INVALID_CROP` | 400 | 裁剪矩形越界或尺寸非法 |
+| `BAD_REQUEST` | 400 | 预览的目标约束或合成的请求参数不合法 |
 | `PREVIEW_UNAVAILABLE` | 409 | 当前素材不足以生成题目 |
 | `UNAUTHORIZED` | 401 | 缺少或错误的编辑器令牌 |
 

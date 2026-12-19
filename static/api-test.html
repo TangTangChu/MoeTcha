@@ -651,11 +651,21 @@ setInterval(ensureClickSubmitBtn, 400);
 function renderGridGen(){
   builder().innerHTML = `
     <h2>POST /grid/generate</h2>
-    <p class="desc">从已加载 Grid 素材合成带编号的 WebP 网格图。鉴权用顶部 API Token。</p>
+    <p class="desc">从已加载 Grid 素材合成带编号的网格图（WebP / PNG / JPEG）。鉴权用顶部 API Token。</p>
     <div class="grid3">
-      <div class="field"><label>tag（目标标签）</label><input id="ggTag" placeholder="留空随机"></div>
+      <div class="field"><label>tag（单目标：标签 / 作品名 / 角色名，与 tags 二选一）</label><input id="ggTag" placeholder="留空随机"></div>
       <div class="field"><label>image_count / size</label><input id="ggCount" type="number" placeholder="如 9"></div>
       <div class="field"><label>correct_count</label><input id="ggCorrect" type="number" placeholder="随机"></div>
+    </div>
+    <div class="grid3">
+      <div class="field"><label>tags（逗号分隔，最多 4 个）</label><input id="ggTags" placeholder="紫发,碧瞳"></div>
+      <div class="field"><label>match</label><select id="ggMatch"><option value="">any</option><option>any</option><option>all</option></select></div>
+      <div class="field"><label>negate</label><select id="ggNegate"><option value="">false</option><option value="true">true</option><option value="false">false</option></select></div>
+    </div>
+    <div class="grid3">
+      <div class="field"><label>dimension（不能与目标同用）</label><input id="ggDim" placeholder="发色"></div>
+      <div class="field"><label>tile_radius</label><input id="ggRadius" type="number" placeholder="0"></div>
+      <div class="field"><label>format</label><select id="ggFormat"><option value="">webp</option><option>webp</option><option>png</option><option>jpeg</option></select></div>
     </div>
     <div class="grid3">
       <div class="field"><label>rows</label><input id="ggRows" type="number" placeholder="自动"></div>
@@ -695,6 +705,7 @@ function renderGridGen(){
       <div class="field" style="margin-top:6px"><label>correct_image_ids</label><input id="ggCids" placeholder="animals:cat_01"></div>
       <div class="field" style="margin-top:6px"><label>correct_numbers（1-based，配合 image_ids）</label><input id="ggCnum" placeholder="1,3"></div>
       <div class="field" style="margin-top:6px"><label>distractor_image_ids</label><input id="ggDid" placeholder="animals:dog_03"></div>
+      <div class="field" style="margin-top:6px"><label>exclude_image_ids（仅随机选图时生效）</label><input id="ggExcl" placeholder="animals:dog_04"></div>
     </details>
     <div class="row" style="margin-top:12px">
       <button onclick="submitGridGen()">合成网格图</button>
@@ -710,6 +721,12 @@ function csvNum(id){ const v=$(id).value.trim(); if(!v) return undefined; return
 async function submitGridGen(){
   const body = {};
   const tag=str("ggTag"); if(tag) body.tag=tag;
+  const tags=csv("ggTags"); if(tags) body.tags=tags;
+  const match=str("ggMatch"); if(match) body.match=match;
+  const negate=boolSel("ggNegate"); if(negate!==undefined) body.negate=negate;
+  const dim=str("ggDim"); if(dim) body.dimension=dim;
+  const radius=num("ggRadius"); if(radius!==undefined) body.tile_radius=radius;
+  const format=str("ggFormat"); if(format) body.format=format;
   const ic=num("ggCount"); if(ic!==undefined) body.image_count=ic;
   const cc=num("ggCorrect"); if(cc!==undefined) body.correct_count=cc;
   const rows=num("ggRows"); if(rows!==undefined) body.rows=rows;
@@ -735,6 +752,7 @@ async function submitGridGen(){
   const cids=csv("ggCids"); if(cids) body.correct_image_ids=cids;
   const cnum=csvNum("ggCnum"); if(cnum) body.correct_numbers=cnum;
   const did=csv("ggDid"); if(did) body.distractor_image_ids=did;
+  const excl=csv("ggExcl"); if(excl) body.exclude_image_ids=excl;
   const rec = await apiCall({method:"POST", path:"/grid/generate", body, label:"POST /grid/generate"});
   if(rec.status===200 && rec.respBody && rec.respBody.ok && rec.respBody.data){
     state.lastGridGen = rec.respBody.data;
@@ -746,12 +764,12 @@ async function submitGridGen(){
 function renderGridGenPreview(d){
   let html = `<div style="padding:12px"><h3 style="margin-top:0">合成结果</h3>`;
   html += `<div class="row" style="gap:14px;margin-bottom:8px"><img src="${d.asset_url||assetUrl(d.asset_key)}" style="max-width:360px;border-radius:6px;border:1px solid var(--border)"></div>`;
-  const kv = [["tag",d.tag],["tag_display",d.tag_display],["question",d.question],
+  const kv = [["tag",d.tag],["tag_display",d.tag_display],["tags",(d.tags||[]).join(", ")],["match",d.match],["negate",d.negate],["question",d.question],
     ["image_count",d.image_count],["correct_count",d.correct_count],
     ["correct_numbers",(d.correct_numbers||[]).join(", ")],
     ["size",`${d.width}×${d.height}`],["layout",`${d.rows}×${d.columns}`],
-    ["tile",`${d.tile_width}×${d.tile_height} gap=${d.gap} pad=${d.padding}`],
-    ["fit",d.fit],["quality",d.quality],["shuffle",d.shuffle],["show_labels",d.show_labels],
+    ["tile",`${d.tile_width}×${d.tile_height} gap=${d.gap} pad=${d.padding} radius=${d.tile_radius||0}`],
+    ["fit",d.fit],["format",d.format],["quality",d.quality],["shuffle",d.shuffle],["show_labels",d.show_labels],
     ["apply_renderer",d.apply_renderer],["seed",d.seed],["content_type",d.content_type],
     ["asset_key",d.asset_key],["expires_at",d.expires_at]];
   html += `<table><tbody>`;

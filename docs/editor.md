@@ -36,7 +36,8 @@ moetcha editor --port 0       # 由系统分配空闲端口
 工具栏提供两个校验入口：
 
 - 「素材包检查」使用线上的加载器（`core.LoadPackFromDir` 与 `core.BuildIndexer`）加载当前素材包，并返回是否可加载、是否可生成题目，以及图片与标签的数量。
-- 「题目预览」使用当前素材包的索引和线上的渲染管线生成一道题目，可以指定难度与标签，返回题面、图片与正确答案。
+- 「题目预览」使用当前素材包的索引和线上的渲染管线生成一道题目，可以指定题型、难度与出题目标，返回题面、图片与正确答案。目标分三种模式：单目标、多目标（任一 / 全部匹配，最多 4 个）与维度（从所选 `tag_groups` 分组的标签池里随机取目标）；单目标与多目标可叠加「否定」出反向题。Grid 侧的目标候选包含内容标签、作品与角色，Click 侧只有区域标签。
+- 「合成」页用 `/grid/generate` 的全部参数合成一张网格图：随机选图时按目标、难度、图片数与正确数取图；手动选图时点缩略图标记正确图与干扰图，目标可手动指定或由所选图片自动推导。布局、编号与输出格式（WebP / PNG / JPEG）逐项可调，结果可下载，并可复制与 `/grid/generate` 一致的请求体。
 
 ## 数据与操作
 
@@ -48,7 +49,7 @@ moetcha editor --port 0       # 由系统分配空闲端口
 - 裁剪从源图的取景原图裁出方形，写入目标文件。目标与源图为同一文件时原位重新取景；指定其它文件名时派生出新素材，源图保持不变，一张图可以派生多张子图。完整原图保存在 `<包>/.moetcha-editor/grid-originals/<stem>.webp`，重新取景与还原都以该文件为来源；原图缓存丢失时按当前图片自动重建，已保存的裁剪图不受影响。
 - 删除素材包会连同整个目录一起删除，且无法恢复。
 - 仍被 `meta.json` 引用的图片不能单独删除。
-- `meta.json` 的字段包括 `pack_name`、`author`、`version`、`description`、`tag_defs`、`tag_groups`、`grid`、`click`、`grid_images`、`click_images` 与 `extra`；`extra` 及未知顶层字段在保存时原样保留。`tag_defs` 每项含 `name`（显示名）、`similar`（相似标签）与可选的 `implies`（从属标签）；`tag_groups` 为维度分组（组名 → 组内标签列表），留空时不写入。`grid_images` 与 `click_images` 的每个条目可含 `work` 字段（作品来源标注，可省略）；旧素材包没有该字段时视为未填，未填的图片保存时不写入 `work`。Grid 图片的 `work` 会作为伪标签参与出题：`/challenge` 随机选题、`/grid/generate` 与预览的 `tag` 参数都可以传作品名；在 `tag_defs` 中定义与作品同名的 key 可为作品配置显示名与相似作品（影响难度干扰选择），作品不会出现在悬空标签统计里。
+- `meta.json` 的字段包括 `pack_name`、`author`、`version`、`description`、`tag_defs`、`tag_groups`、`grid`、`click`、`grid_images`、`click_images` 与 `extra`；`extra` 及未知顶层字段在保存时原样保留。`tag_defs` 每项含 `name`（显示名）、`similar`（相似标签）与可选的 `implies`（从属标签）；`tag_groups` 为维度分组（组名 → 组内标签列表），留空时不写入。`grid_images` 与 `click_images` 的每个条目可含 `work` 字段（作品来源标注，可省略），Grid 图片另可含 `character` 字段（角色名，每张图只有一个，可省略）；旧素材包没有这些字段时视为未填，未填的图片保存时不写入对应字段。Grid 图片的 `work` 与 `character` 都作为伪标签参与出题：`/challenge` 随机选题、`/grid/generate` 与预览的目标参数都可以传作品名或角色名；同一作品下的角色互为相似目标，以角色出题时 hard 难度优先选同作品其它角色的图片作干扰项。在 `tag_defs` 中定义与作品或角色同名的 key 可为其配置显示名与相似目标（影响难度干扰选择），作品与角色不会出现在悬空标签统计里。纯空白的角色名在保存时视为未填。
 
 ## 排障
 
