@@ -41,6 +41,7 @@ const navItems = [
     { name: "tags", label: "标签" },
     { name: "grid", label: "Grid 图片" },
     { name: "click", label: "Click 图片" },
+    { name: "compose", label: "合成" },
 ] as const;
 
 const packOptions = computed(() =>
@@ -52,8 +53,10 @@ const packOptions = computed(() =>
 
 const issueCount = computed(() => pack.issues.length);
 const hasPack = computed(() => pack.id !== "");
-// 画布类页面需要更宽的内容区。
-const mainWidthClass = computed(() => (current.name === "click" ? "max-w-[1440px]" : "max-w-5xl"));
+// 画布类页面与合成页需要更宽的内容区。
+const mainWidthClass = computed(() =>
+    current.name === "click" || current.name === "compose" ? "max-w-[1440px]" : "max-w-5xl",
+);
 
 async function boot(): Promise<void> {
     booting.value = true;

@@ -22,6 +22,88 @@ export interface GridImageMeta {
     tags: string[];
     /** 作品来源标注（ACG 原作等）；旧包缺省视为未填 */
     work?: string;
+    /** 角色名，每张图只有一个角色；与作品一样作为伪标签参与 Grid 出题 */
+    character?: string;
+}
+
+/** 出题目标约束，与 /challenge 的查询参数同义；tag 与 tags 二选一，dimension 只在没有目标时可用。 */
+export interface ChallengeTargetRequest {
+    tag?: string;
+    tags?: string[];
+    match?: "any" | "all";
+    negate?: boolean;
+    dimension?: string;
+}
+
+export interface PreviewRequest extends ChallengeTargetRequest {
+    kind: "grid" | "click" | "random";
+    difficulty?: string;
+}
+
+export type GridFit = "cover" | "contain" | "stretch";
+export type GridLabelPosition = "top_left" | "top_right" | "bottom_left" | "bottom_right" | "center";
+export type GridFormat = "webp" | "png" | "jpeg";
+
+/** 网格合成的请求体，与线上 /grid/generate 一致；缺省或 0 值的字段由服务端取默认值。 */
+export interface GridGenerateRequest extends ChallengeTargetRequest {
+    exclude_image_ids?: string[];
+    image_count?: number;
+    correct_count?: number;
+    image_ids?: string[];
+    correct_image_ids?: string[];
+    difficulty?: string;
+    rows?: number;
+    columns?: number;
+    tile_width?: number;
+    tile_height?: number;
+    tile_radius?: number;
+    gap?: number;
+    padding?: number;
+    fit?: GridFit;
+    background?: string;
+    show_labels?: boolean;
+    label_scale?: number;
+    label_position?: GridLabelPosition;
+    label_color?: string;
+    label_background?: string;
+    format?: GridFormat;
+    quality?: number;
+    shuffle?: boolean;
+    seed?: number;
+    apply_renderer?: boolean;
+}
+
+export interface GridGenerateTile {
+    number: number;
+    image_id: string;
+    file: string;
+    tags: string[];
+    work?: string;
+    character?: string;
+    correct: boolean;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+export interface GridGenerateResult {
+    id: string;
+    asset_key: string;
+    asset_url: string;
+    content_type: string;
+    expires_at: string;
+    tag: string;
+    tag_display: string;
+    tags: string[];
+    negate: boolean;
+    question: string;
+    difficulty: string;
+    seed: number;
+    width: number;
+    height: number;
+    format: string;
+    tiles: GridGenerateTile[];
 }
 
 export interface Region {

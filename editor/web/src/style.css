@@ -102,6 +102,10 @@
         @apply mb-1.5 block text-xs text-on-background/50;
     }
 
+    .compact-select {
+        @apply flex w-full min-w-0 items-center gap-0.5 rounded-lg bg-on-background/5 px-2 py-1 text-xs text-on-background/70 transition-colors duration-200 hover:bg-on-background/10;
+    }
+
     .code-text {
         @apply tabular-nums text-[11px] text-on-background/45;
     }

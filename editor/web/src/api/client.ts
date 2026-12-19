@@ -1,4 +1,6 @@
 import type {
+    GridGenerateRequest,
+    GridGenerateResult,
     ImageFile,
     InspectResult,
     Issue,
@@ -6,6 +8,7 @@ import type {
     Overview,
     PackData,
     PackSummary,
+    PreviewRequest,
     PreviewResult,
     ValidateResult,
 } from "./types";
@@ -128,13 +131,16 @@ export const api = {
         return request<InspectResult>(packPath(id, "/inspect"), { method: "POST", body: "{}" });
     },
 
-    preview(
-        id: string,
-        options: { kind: "grid" | "click" | "random"; difficulty?: string; tag?: string },
-    ): Promise<PreviewResult> {
+    preview(id: string, options: PreviewRequest): Promise<PreviewResult> {
         return request<PreviewResult>(packPath(id, "/preview"), {
             method: "POST",
             body: JSON.stringify(options),
+        });
+    },
+    compose(id: string, body: GridGenerateRequest): Promise<GridGenerateResult> {
+        return request<GridGenerateResult>(packPath(id, "/compose"), {
+            method: "POST",
+            body: JSON.stringify(body),
         });
     },
 

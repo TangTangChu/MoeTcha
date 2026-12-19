@@ -12,7 +12,7 @@ import { useRoute } from "vue-router";
 import { api } from "../api/client";
 import type { Region } from "../api/types";
 import IconButton from "../components/IconButton.vue";
-import TagChipsInput from "../components/TagChipsInput.vue";
+import SuggestInput from "../components/SuggestInput.vue";
 import { useHotkeys } from "../composables/useHotkeys";
 import { useTagIndex } from "../composables/useTagIndex";
 import { mutate, openPack, pack, savePack, snapshot, upsertFile, workOptions } from "../stores/pack";
@@ -385,9 +385,8 @@ function onPointerUp(event: PointerEvent): void {
     if (mode !== "none") pack.dirty = true;
 }
 
-function setRegionTag(indexOf: number, value: string[]): void {
+function setRegionTag(indexOf: number, tag: string): void {
     const file = selectedFile.value;
-    const tag = value[0] ?? "";
     mutate((meta) => {
         const image = meta.click_images.find((item) => item.file === file);
         if (!image) return;
@@ -396,9 +395,8 @@ function setRegionTag(indexOf: number, value: string[]): void {
     });
 }
 
-function setSelectedWork(value: string[]): void {
+function setSelectedWork(work: string): void {
     const file = selectedFile.value;
-    const work = value[0] ?? "";
     mutate((meta) => {
         const image = meta.click_images.find((item) => item.file === file);
         if (image) image.work = work;
@@ -762,12 +760,11 @@ function regionCount(file: string): number {
                 >
                     <div v-if="selectedImage" class="space-y-1.5">
                         <p class="field-label">作品</p>
-                        <TagChipsInput
-                            :model-value="selectedImage.work ? [selectedImage.work] : []"
+                        <SuggestInput
+                            :model-value="selectedImage.work ?? ''"
                             :suggestions="workOptions"
-                            :max-tags="1"
+                            input-label="作品"
                             placeholder="标注作品"
-                            input-label="作品来源"
                             @update:model-value="setSelectedWork"
                         />
                     </div>
@@ -816,11 +813,11 @@ function regionCount(file: string): number {
                         </div>
 
                         <div v-for="row in group.rows" :key="row.index" class="space-y-1">
-                            <TagChipsInput
-                                :model-value="row.region.tag ? [row.region.tag] : []"
+                            <SuggestInput
+                                :model-value="row.region.tag"
                                 :grouped-suggestions="index.groupedSuggestions.value"
-                                :max-tags="1"
                                 :describe="describe"
+                                input-label="区域标签"
                                 placeholder="标签"
                                 @update:model-value="(value) => setRegionTag(row.index, value)"
                             />

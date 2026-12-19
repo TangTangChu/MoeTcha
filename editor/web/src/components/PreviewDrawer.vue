@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { AnriAlert, AnriSelect, AnriSelector, AnriSpinner } from "anri-ui";
+import { AnriAlert, AnriSelector, AnriSpinner } from "anri-ui";
 import { ArrowPathIcon, XMarkIcon } from "@heroicons/vue/24/outline";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import { ApiError, api } from "../api/client";
 import type { PreviewResult } from "../api/types";
+import { type ChallengeTarget, emptyTarget, targetRequest, type TargetKind } from "../composables/challengeTarget";
 import { pack } from "../stores/pack";
 import IconButton from "./IconButton.vue";
+import TargetFields from "./TargetFields.vue";
 
 const model = defineModel<boolean>({ default: false });
 
 const router = useRouter();
 
-const kind = ref<"grid" | "click" | "random">("grid");
+const kind = ref<TargetKind>("grid");
 const difficulty = ref<"" | "easy" | "medium" | "hard">("");
-const tag = ref("");
+const target = ref<ChallengeTarget>(emptyTarget());
 const showAnswer = ref(true);
 const loading = ref(false);
 const error = ref("");
@@ -36,31 +38,6 @@ const difficultyOptions = [
     { label: "困难", value: "hard" },
 ];
 
-const tagKeys = computed(() => {
-    const keys = new Set<string>();
-    if (kind.value !== "click") {
-        for (const image of pack.meta.grid_images) {
-            for (const item of image.tags) if (item.trim()) keys.add(item.trim());
-            // 作品作为伪标签参与 Grid 出题，同样列为候选。
-            const work = image.work?.trim();
-            if (work) keys.add(work);
-        }
-    }
-    if (kind.value !== "grid") {
-        for (const image of pack.meta.click_images) {
-            for (const region of image.regions) if (region.tag.trim()) keys.add(region.tag.trim());
-        }
-    }
-    return [...keys].sort((a, b) => a.localeCompare(b, "zh-CN"));
-});
-
-const tagOptions = computed(() => [
-    { label: "随机标签", value: "" },
-    ...tagKeys.value.map((key) => ({ label: key, value: key })),
-]);
-
-const tagLabel = computed(() => tag.value || "随机标签");
-
 const gridColumns = computed(() => {
     const count = result.value?.grid?.images.length ?? 0;
     if (count <= 1) return 1;
@@ -69,6 +46,14 @@ const gridColumns = computed(() => {
 });
 
 const answerNumbers = computed(() => new Set(result.value?.grid?.correct_numbers ?? []));
+
+// 结果里的 tag 只是首个目标；显式目标直接显示表单里的完整目标，随机出题才回落到结果。
+const targetLabel = computed(() => {
+    const current = target.value;
+    if (current.mode === "tags" && current.tags.length > 0) return current.tags.join("、");
+    if (current.mode === "tag" && current.tag) return current.tag;
+    return result.value?.tag ?? "";
+});
 
 // 预览图与题目同 TTL，expires_at 即资产失效时间。
 const expired = computed(() => {
@@ -111,7 +96,7 @@ async function generate(): Promise<void> {
         const data = await api.preview(pack.id, {
             kind: kind.value,
             difficulty: difficulty.value || undefined,
-            tag: tag.value || undefined,
+            ...targetRequest(target.value),
         });
         if (seq !== requestSeq) return;
         result.value = data;
@@ -158,11 +143,6 @@ watch(model, (open) => {
 });
 
 watch(kind, () => {
-    if (tag.value && !tagKeys.value.includes(tag.value)) {
-        // 标签随题型失效，交给 tag 的 watcher 统一重新生成，避免双重请求。
-        tag.value = "";
-        return;
-    }
     if (model.value) void generate();
 });
 
@@ -170,7 +150,7 @@ watch(difficulty, () => {
     if (model.value) void generate();
 });
 
-watch(tag, () => {
+watch(target, () => {
     if (model.value) void generate();
 });
 
@@ -201,40 +181,23 @@ onBeforeUnmount(stopTicker);
                 </div>
             </header>
 
-            <div class="flex flex-wrap items-center gap-2 px-4 pt-2">
-                <AnriSelector v-model="kind" :options="kindOptions" />
-                <AnriSelector v-model="difficulty" :options="difficultyOptions" variant="text" />
-            </div>
+            <div class="space-y-2 px-4 pt-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <AnriSelector v-model="kind" :options="kindOptions" />
+                    <AnriSelector v-model="difficulty" :options="difficultyOptions" variant="text" />
+                    <button
+                        type="button"
+                        class="ml-auto rounded-lg px-2 py-1 text-xs transition-colors duration-200"
+                        :class="
+                            showAnswer ? 'bg-primary/10 text-primary' : 'text-on-background/50 hover:bg-on-background/5'
+                        "
+                        @click="showAnswer = !showAnswer"
+                    >
+                        {{ showAnswer ? "答案已显示" : "显示答案" }}
+                    </button>
+                </div>
 
-            <div class="flex items-center gap-2 px-4 pt-2">
-                <AnriSelect
-                    :model-value="tag"
-                    :options="tagOptions"
-                    align="left"
-                    width-class="w-56"
-                    panel-class="max-h-64 overflow-y-auto overscroll-contain"
-                    @update:model-value="tag = String($event)"
-                >
-                    <template #trigger="{ toggle }">
-                        <button
-                            type="button"
-                            class="flex items-center gap-1 rounded-lg bg-on-background/5 px-2 py-1 text-xs text-on-background/60 transition-colors duration-200 hover:bg-on-background/10"
-                            @click="toggle"
-                        >
-                            标签：{{ tagLabel }}
-                        </button>
-                    </template>
-                </AnriSelect>
-                <button
-                    type="button"
-                    class="ml-auto rounded-lg px-2 py-1 text-xs transition-colors duration-200"
-                    :class="
-                        showAnswer ? 'bg-primary/10 text-primary' : 'text-on-background/50 hover:bg-on-background/5'
-                    "
-                    @click="showAnswer = !showAnswer"
-                >
-                    {{ showAnswer ? "答案已显示" : "显示答案" }}
-                </button>
+                <TargetFields v-model="target" :kind="kind" />
             </div>
 
             <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3">
@@ -252,7 +215,7 @@ onBeforeUnmount(stopTicker);
                         class="mt-1 text-[11px] text-on-background/40 tabular-nums"
                         :title="`到期 ${new Date(result.expires_at).toLocaleTimeString('zh-CN', { hour12: false })}`"
                     >
-                        标签 {{ result.tag }} · {{ expired ? "预览已过期" : `剩余 ${remainingLabel}` }}
+                        目标 {{ targetLabel }} · {{ expired ? "预览已过期" : `剩余 ${remainingLabel}` }}
                     </p>
 
                     <AnriAlert v-if="expired" type="warn" title="预览图已失效" class="mt-3">

@@ -8,9 +8,19 @@ import { api } from "../api/client";
 import type { ImageFile } from "../api/types";
 import CropDialog from "../components/CropDialog.vue";
 import IconButton from "../components/IconButton.vue";
+import SuggestInput from "../components/SuggestInput.vue";
 import TagChipsInput from "../components/TagChipsInput.vue";
 import { useTagIndex } from "../composables/useTagIndex";
-import { mutate, openPack, pack, referencedFiles, savePack, upsertFile, workOptions } from "../stores/pack";
+import {
+    characterOptions,
+    mutate,
+    openPack,
+    pack,
+    referencedFiles,
+    savePack,
+    upsertFile,
+    workOptions,
+} from "../stores/pack";
 import { askConfirm, notify, ui } from "../stores/ui";
 
 const PAGE_SIZE = 24;
@@ -129,10 +139,17 @@ function setTags(indexOfCard: number, tags: string[]): void {
     });
 }
 
-function setWork(indexOfCard: number, value: string[]): void {
+function setWork(indexOfCard: number, work: string): void {
     mutate((meta) => {
         const image = meta.grid_images[indexOfCard];
-        if (image) image.work = value[0] ?? "";
+        if (image) image.work = work;
+    });
+}
+
+function setCharacter(indexOfCard: number, character: string): void {
+    mutate((meta) => {
+        const image = meta.grid_images[indexOfCard];
+        if (image) image.character = character;
     });
 }
 
@@ -299,17 +316,14 @@ async function removeImage(name: string): Promise<void> {
                 <p>{{ filter === "untagged" ? "没有未打标签的图片" : "还没有 Grid 图片，拖入图片或点「导入」" }}</p>
             </div>
 
-            <ul
-                v-else
-                class="grid grid-cols-1 items-stretch gap-x-5 gap-y-8 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
-            >
+            <ul v-else class="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                 <!-- isolate 使 -z-10 高亮环不逃出卡片，也令每张卡片成为独立堆叠上下文；
-                     标签输入聚焦时提升整卡层级，候选浮层才能盖住相邻卡片 -->
+                     输入聚焦时提升整卡层级，候选浮层才能盖住相邻卡片 -->
                 <li
                     v-for="card in cards"
                     :key="card.image.file"
                     :ref="(element) => setCardRef(card.image.file, element as Element | null)"
-                    class="relative isolate flex h-full min-w-0 flex-col gap-2 transition-opacity duration-300 focus-within:z-30"
+                    class="grid-card relative isolate min-w-0 transition-opacity duration-300 focus-within:z-30"
                     :class="highlight && highlight !== card.image.file ? 'opacity-35' : ''"
                 >
                     <Transition
@@ -352,13 +366,20 @@ async function removeImage(name: string): Promise<void> {
 
                     <p class="truncate text-xs text-on-background/60" :title="card.image.file">{{ card.image.file }}</p>
 
-                    <TagChipsInput
-                        :model-value="card.image.work ? [card.image.work] : []"
+                    <SuggestInput
+                        :model-value="card.image.work ?? ''"
                         :suggestions="workOptions"
-                        :max-tags="1"
+                        input-label="作品"
                         placeholder="标注作品"
-                        input-label="作品来源"
                         @update:model-value="(value) => setWork(card.index, value)"
+                    />
+
+                    <SuggestInput
+                        :model-value="card.image.character ?? ''"
+                        :suggestions="characterOptions"
+                        input-label="角色"
+                        placeholder="标注角色"
+                        @update:model-value="(value) => setCharacter(card.index, value)"
                     />
 
                     <TagChipsInput
@@ -370,7 +391,7 @@ async function removeImage(name: string): Promise<void> {
                         @update:model-value="(value) => setTags(card.index, value)"
                     />
 
-                    <div class="mt-auto flex items-center gap-0.5 text-xs">
+                    <div class="flex items-center gap-0.5 text-xs">
                         <button
                             type="button"
                             class="rounded-lg px-2 py-1 text-on-background/55 transition-colors duration-200 hover:bg-on-background/5 hover:text-on-background"
@@ -423,6 +444,20 @@ async function removeImage(name: string): Promise<void> {
 </template>
 
 <style scoped>
+/* 卡片是外层网格的 subgrid：同一行卡片的图片、文件名、作品、角色、标签与操作栏各占一行，
+   每行按该行卡片里最高的一张取高，输入框因此横向对齐。不支持 subgrid 的浏览器退化为逐项堆叠。 */
+.grid-card {
+    display: grid;
+    gap: 8px;
+}
+
+@supports (grid-template-rows: subgrid) {
+    .grid-card {
+        grid-row: span 6;
+        grid-template-rows: subgrid;
+    }
+}
+
 .card-flash {
     animation: card-flash 1.5s ease-out both;
 }

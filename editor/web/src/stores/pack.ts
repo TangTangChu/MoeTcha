@@ -67,18 +67,30 @@ export const orphanFiles = computed(() => {
 });
 
 /** 包内已使用过的作品名，供「作品」输入做候选。 */
-export const workOptions = computed(() => {
+export const workOptions = computed(() =>
+    collectNames((image) => (image.work ? [image.work] : []), [
+        ...pack.meta.grid_images,
+        ...pack.meta.click_images,
+    ]),
+);
+
+/** 包内已标注过的角色名，供「角色」输入做候选。 */
+export const characterOptions = computed(() =>
+    collectNames((image) => (image.character ? [image.character] : []), pack.meta.grid_images),
+);
+
+type ImageEntry = Meta["grid_images"][number] | Meta["click_images"][number];
+
+function collectNames<T extends ImageEntry>(pick: (image: T) => string[], images: T[]): string[] {
     const keys = new Set<string>();
-    for (const img of pack.meta.grid_images) {
-        const work = img.work?.trim();
-        if (work) keys.add(work);
-    }
-    for (const img of pack.meta.click_images) {
-        const work = img.work?.trim();
-        if (work) keys.add(work);
+    for (const image of images) {
+        for (const name of pick(image)) {
+            const trimmed = name.trim();
+            if (trimmed) keys.add(trimmed);
+        }
     }
     return [...keys].sort((a, b) => a.localeCompare(b, "zh-CN"));
-});
+}
 
 function applyPackData(data: PackData): void {
     pack.id = data.id;

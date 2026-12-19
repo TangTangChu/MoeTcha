@@ -2,14 +2,15 @@
 import { XMarkIcon } from "@heroicons/vue/24/outline";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-import type { TagSuggestionGroup } from "../composables/useTagIndex";
+import { type SuggestionSource, useSuggestionGroups } from "../composables/useSuggestionGroups";
+import SuggestionList from "./SuggestionList.vue";
 
 const props = withDefaults(
     defineProps<{
         modelValue: string[];
         suggestions?: string[];
         /** 分组建议列表；提供时优先于扁平 suggestions，下拉按维度分组渲染。 */
-        groupedSuggestions?: TagSuggestionGroup[];
+        groupedSuggestions?: SuggestionSource["groupedSuggestions"];
         maxTags?: number;
         placeholder?: string;
         invalid?: boolean;
@@ -37,41 +38,12 @@ const open = ref(false);
 const highlighted = ref(-1);
 const composing = ref(false);
 
-const matches = computed(() => {
+function accept(key: string): boolean {
     const query = text.value.trim().toLowerCase();
-    const selected = new Set(props.modelValue);
-    return (key: string) => !selected.has(key) && (!query || key.toLowerCase().includes(query));
-});
+    return !props.modelValue.includes(key) && (!query || key.toLowerCase().includes(query));
+}
 
-const filtered = computed(() => props.suggestions.filter(matches.value).slice(0, 80));
-
-const filteredGroups = computed<TagSuggestionGroup[]>(() => {
-    if (!props.groupedSuggestions) return [];
-    const out: TagSuggestionGroup[] = [];
-    let count = 0;
-    for (const group of props.groupedSuggestions) {
-        const keys = group.keys.filter(matches.value);
-        if (keys.length === 0 || count >= 80) continue;
-        const take = keys.slice(0, 80 - count);
-        count += take.length;
-        out.push({ name: group.name, keys: take });
-    }
-    return out;
-});
-
-/** 下拉渲染模型：扁平模式退化为单个无名组，index 是键盘导航用的全局序号。 */
-const dropdown = computed(() => {
-    if (props.groupedSuggestions) {
-        let index = 0;
-        return filteredGroups.value.map((group) => ({
-            name: group.name,
-            keys: group.keys.map((key) => ({ key, index: index++ })),
-        }));
-    }
-    return [{ name: "", keys: filtered.value.map((key, index) => ({ key, index })) }];
-});
-
-const flat = computed(() => dropdown.value.flatMap((group) => group.keys.map((item) => item.key)));
+const { dropdown, flat } = useSuggestionGroups(props, accept);
 
 const hint = computed(() => (props.modelValue.length === 0 ? props.placeholder : ""));
 
@@ -165,7 +137,7 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onDocumentMouseD
 <template>
     <div ref="root" class="relative">
         <div
-            class="flex flex-wrap items-center gap-1 rounded-xl bg-on-background/5 px-2 py-1.5 transition-colors duration-200 ease-out focus-within:bg-on-background/10"
+            class="flex h-full min-h-9 flex-wrap content-start items-center gap-1 rounded-xl bg-on-background/5 px-4 py-2 transition-colors duration-200 ease-out focus-within:bg-on-background/10"
             :class="invalid ? 'ring-2 ring-primary/40' : ''"
             @click="focusInput"
         >
@@ -202,35 +174,13 @@ onBeforeUnmount(() => document.removeEventListener("mousedown", onDocumentMouseD
             />
         </div>
 
-        <div
+        <SuggestionList
             v-if="open && flat.length > 0"
-            class="absolute z-40 mt-1 max-h-56 w-full overflow-y-auto rounded-xl bg-surface/95 p-1 backdrop-blur"
-            role="listbox"
-        >
-            <template v-for="group in dropdown" :key="group.name || '__ungrouped'">
-                <div
-                    v-if="group.name"
-                    class="flex items-center gap-2 px-2 pb-0.5 pt-1.5 text-[10px] text-on-background/40"
-                >
-                    <span class="truncate">{{ group.name }}</span>
-                </div>
-                <button
-                    v-for="item in group.keys"
-                    :key="item.key"
-                    type="button"
-                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-200"
-                    :class="item.index === highlighted ? 'bg-primary/10 text-primary' : 'hover:bg-on-background/5'"
-                    role="option"
-                    :aria-selected="item.index === highlighted"
-                    @mousedown.prevent="pick(item.key)"
-                >
-                    <span class="truncate text-xs">{{ item.key }}</span>
-                    <span v-if="describe" class="ml-auto shrink-0 text-[10px] text-on-background/40">
-                        {{ describe(item.key) }}
-                    </span>
-                </button>
-            </template>
-        </div>
+            :groups="dropdown"
+            :highlighted="highlighted"
+            :describe="describe"
+            @pick="pick"
+        />
         <div
             v-else-if="open && text.trim()"
             class="absolute z-40 mt-1 w-full rounded-xl bg-surface/95 px-3 py-2 text-[11px] text-on-background/50 backdrop-blur"

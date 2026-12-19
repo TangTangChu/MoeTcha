@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { pack, savePack } from "./stores/pack";
 import { askDiscard } from "./stores/ui";
 import ClickImagesView from "./views/ClickImagesView.vue";
+import ComposeView from "./views/ComposeView.vue";
 import GridImagesView from "./views/GridImagesView.vue";
 import PackListView from "./views/PackListView.vue";
 import PackSettingsView from "./views/PackSettingsView.vue";
@@ -16,6 +17,7 @@ export const router = createRouter({
         { path: "/p/:id/tags", name: "tags", component: TagsView, props: true },
         { path: "/p/:id/grid", name: "grid", component: GridImagesView, props: true },
         { path: "/p/:id/click", name: "click", component: ClickImagesView, props: true },
+        { path: "/p/:id/compose", name: "compose", component: ComposeView, props: true },
         { path: "/:pathMatch(.*)*", redirect: "/" },
     ],
 });
@@ -41,6 +43,7 @@ router.afterEach((to) => {
         tags: "标签",
         grid: "Grid 图片",
         click: "Click 图片",
+        compose: "合成网格图",
     };
     const name = typeof to.name === "string" ? (titles[to.name] ?? "") : "";
     document.title = name ? `${name} · MoeTcha 素材编辑器` : "MoeTcha 素材编辑器";
