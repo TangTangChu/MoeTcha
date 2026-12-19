@@ -164,8 +164,8 @@ function onDiscard(choice: DiscardChoice): void {
     resolveDiscard(choice);
 }
 
-function tokenGateValue(value: string): void {
-    ui.tokenInput = value;
+function tokenGateValue(value: string | number): void {
+    ui.tokenInput = String(value);
     ui.tokenError = "";
 }
 </script>

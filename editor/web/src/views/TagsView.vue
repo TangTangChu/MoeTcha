@@ -180,12 +180,12 @@ function renameKeyOf(name: string): void {
     void router.replace({ name: "tags", params: { id: props.id }, query: { tag: name } });
 }
 
-function setDisplayName(value: string): void {
+function setDisplayName(value: string | number): void {
     if (!active.value) return;
     const key = active.value.key;
     mutate((meta) => {
         const def = meta.tag_defs[key];
-        if (def) def.name = value;
+        if (def) def.name = String(value);
     }, `tag-name:${key}`);
 }
 
@@ -239,8 +239,8 @@ function confirmAddGroup(): void {
     notify(`已添加维度 ${name}，请为它挑选组内标签`);
 }
 
-function renameGroup(oldName: string, raw: string): void {
-    const name = raw.trim();
+function renameGroup(oldName: string, raw: string | number): void {
+    const name = String(raw).trim();
     if (!name || name === oldName) return;
     if (Object.prototype.hasOwnProperty.call(pack.meta.tag_groups ?? {}, name)) {
         notify(`维度「${name}」已存在`);
@@ -389,7 +389,7 @@ function goToImage(kind: "grid" | "click", file: string): void {
                     search
                     allow-clear
                     size="sm"
-                    @update:model-value="search = $event"
+                    @update:model-value="search = String($event)"
                 />
                 <div class="flex gap-1 text-xs">
                     <button

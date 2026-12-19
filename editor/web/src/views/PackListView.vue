@@ -127,7 +127,7 @@ async function onFolderPicked(event: Event): Promise<void> {
                 <AnriInput
                     :model-value="newId"
                     placeholder="新建素材包，例如 GalGame 角色包"
-                    @update:model-value="newId = $event"
+                    @update:model-value="newId = String($event)"
                 />
             </div>
             <AnriButton type="submit" size="sm" :loading="catalog.creating">

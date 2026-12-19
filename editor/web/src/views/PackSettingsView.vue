@@ -27,14 +27,18 @@ onMounted(async () => {
     }
 });
 
-function setText(field: "pack_name" | "author" | "version" | "description", value: string): void {
+function setText(field: "pack_name" | "author" | "version" | "description", value: string | number): void {
     mutate((meta) => {
-        meta[field] = value;
+        meta[field] = String(value);
     }, `field:${field}`);
 }
 
-function setGridSize(raw: string): void {
-    const value = Number.parseInt(raw, 10);
+function parseIntInput(raw: string | number): number {
+    return Number.parseInt(String(raw), 10);
+}
+
+function setGridSize(raw: string | number): void {
+    const value = parseIntInput(raw);
     if (Number.isNaN(value)) return;
     mutate((meta) => {
         const grid = meta.grid;
@@ -46,8 +50,8 @@ function setGridSize(raw: string): void {
     });
 }
 
-function setGridMin(raw: string): void {
-    const value = Number.parseInt(raw, 10);
+function setGridMin(raw: string | number): void {
+    const value = parseIntInput(raw);
     if (Number.isNaN(value)) return;
     mutate((meta) => {
         const grid = meta.grid;
@@ -58,8 +62,8 @@ function setGridMin(raw: string): void {
     });
 }
 
-function setGridMax(raw: string): void {
-    const value = Number.parseInt(raw, 10);
+function setGridMax(raw: string | number): void {
+    const value = parseIntInput(raw);
     if (Number.isNaN(value)) return;
     mutate((meta) => {
         const grid = meta.grid;
@@ -70,12 +74,19 @@ function setGridMax(raw: string): void {
     });
 }
 
-function setClickCount(raw: string): void {
-    const value = Number.parseInt(raw, 10);
+function setClickCount(raw: string | number): void {
+    const value = parseIntInput(raw);
     if (Number.isNaN(value)) return;
     mutate((meta) => {
         if (meta.click) meta.click.count = Math.min(99, Math.max(0, value));
     });
+}
+
+function setQuestion(side: "grid" | "click", value: string | number): void {
+    mutate((meta) => {
+        const config = meta[side];
+        if (config) config.question = String(value);
+    }, `field:${side}.question`);
 }
 </script>
 
@@ -182,11 +193,7 @@ function setClickCount(raw: string): void {
                     id="field-grid-question"
                     :model-value="pack.meta.grid?.question ?? ''"
                     placeholder="请选出所有「{tag}」"
-                    @update:model-value="
-                        mutate((meta) => {
-                            if (meta.grid) meta.grid.question = $event;
-                        }, 'field:grid.question')
-                    "
+                    @update:model-value="setQuestion('grid', $event)"
                 />
                 <p class="mt-2 text-xs text-on-background/45">预览：{{ gridQuestionPreview || "（空）" }}</p>
                 <p v-for="issue in issuesFor('grid.question')" :key="issue.code" class="mt-1 text-xs text-primary">
@@ -215,11 +222,7 @@ function setClickCount(raw: string): void {
                     id="field-click-question"
                     :model-value="pack.meta.click?.question ?? ''"
                     placeholder="请点击图中{count}「{tag}」"
-                    @update:model-value="
-                        mutate((meta) => {
-                            if (meta.click) meta.click.question = $event;
-                        }, 'field:click.question')
-                    "
+                    @update:model-value="setQuestion('click', $event)"
                 />
                 <p class="mt-2 text-xs text-on-background/45">预览：{{ clickQuestionPreview || "（空）" }}</p>
                 <p v-for="issue in issuesFor('click.question')" :key="issue.code" class="mt-1 text-xs text-primary">
