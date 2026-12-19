@@ -27,6 +27,7 @@ type GridComposeOptions struct {
 	Columns         int
 	TileWidth       int
 	TileHeight      int
+	TileRadius      int // 图块圆角半径，0 为直角；不能超过 tile 短边的一半
 	Gap             int
 	Padding         int
 	Fit             string
@@ -59,6 +60,10 @@ func ComposeGrid(images []image.Image, opts GridComposeOptions) (*image.RGBA, []
 	if len(images) > opts.Rows*opts.Columns {
 		return nil, nil, fmt.Errorf("图片数量 %d 超过布局容量 %d", len(images), opts.Rows*opts.Columns)
 	}
+	tileMin := minInt(opts.TileWidth, opts.TileHeight)
+	if opts.TileRadius < 0 || opts.TileRadius*2 > tileMin {
+		return nil, nil, fmt.Errorf("tile radius 必须在 0~%d", tileMin/2)
+	}
 
 	if opts.Fit == "" {
 		opts.Fit = GridFitCover
@@ -86,6 +91,14 @@ func ComposeGrid(images []image.Image, opts GridComposeOptions) (*image.RGBA, []
 	stddraw.Draw(canvas, canvas.Bounds(), image.NewUniform(opts.Background), image.Point{}, stddraw.Src)
 
 	placements := make([]GridPlacement, 0, len(images))
+	// 圆角图块先画进独立缓冲再做 alpha 遮罩，四角透出画布背景；
+	// drawFitted 每次都以 Src 覆盖整个缓冲，因此可以在图块之间复用。
+	var masked *image.RGBA
+	var corner []uint8
+	if opts.TileRadius > 0 {
+		masked = image.NewRGBA(image.Rect(0, 0, opts.TileWidth, opts.TileHeight))
+		corner = roundedCornerCoverage(opts.TileRadius)
+	}
 	for i, src := range images {
 		if src == nil {
 			return nil, nil, fmt.Errorf("第 %d 张图片为空", i+1)
@@ -96,7 +109,13 @@ func ComposeGrid(images []image.Image, opts GridComposeOptions) (*image.RGBA, []
 		y := opts.Padding + row*(opts.TileHeight+opts.Gap)
 		tileRect := image.Rect(x, y, x+opts.TileWidth, y+opts.TileHeight)
 
-		drawFitted(canvas, tileRect, src, opts.Fit, opts.Background)
+		if masked == nil {
+			drawFitted(canvas, tileRect, src, opts.Fit, opts.Background)
+		} else {
+			drawFitted(masked, masked.Bounds(), src, opts.Fit, opts.Background)
+			applyRoundedCorners(masked, opts.TileRadius, corner)
+			stddraw.Draw(canvas, tileRect, masked, image.Point{}, stddraw.Over)
+		}
 		if opts.ShowLabels {
 			drawNumberLabel(canvas, tileRect, i+1, opts)
 		}
@@ -278,8 +297,75 @@ func drawDigits(dst *image.RGBA, x, y int, text string, scale int, foreground co
 	}
 }
 
+// roundedCornerCoverage 计算圆角图块一个角上 radius×radius 区域内每个像素的覆盖率（0~255），
+// 四个角互为镜像，共用这一张表。每个像素取 4×4 个子采样点统计落在圆角内的比例，
+// 得到抗锯齿的弧形边缘；下标为 行*radius+列，行、列均从角点向内数。
+func roundedCornerCoverage(radius int) []uint8 {
+	const samples = 4
+	r := float64(radius)
+	coverage := make([]uint8, radius*radius)
+	for row := 0; row < radius; row++ {
+		for col := 0; col < radius; col++ {
+			inside := 0
+			for sy := 0; sy < samples; sy++ {
+				for sx := 0; sx < samples; sx++ {
+					dx := float64(col) + (float64(sx)+0.5)/samples - r
+					dy := float64(row) + (float64(sy)+0.5)/samples - r
+					if dx*dx+dy*dy <= r*r {
+						inside++
+					}
+				}
+			}
+			coverage[row*radius+col] = uint8((inside*255 + samples*samples/2) / (samples * samples))
+		}
+	}
+	return coverage
+}
+
+// applyRoundedCorners 用角部覆盖率表缩放图块四角的预乘 RGBA，弧线以外的像素变为全 0。
+// RGB 必须随 alpha 一起缩放：draw.Over 假定源是预乘的，alpha 为 0 而 RGB 不为 0 的像素会被加到背景上。
+// 覆盖率为 255 的像素原样保留。
+func applyRoundedCorners(tile *image.RGBA, radius int, corner []uint8) {
+	width, height := tile.Rect.Dx(), tile.Rect.Dy()
+	pix := tile.Pix
+	stride := tile.Stride
+	for y := 0; y < height; y++ {
+		row := y
+		if row >= height-radius {
+			row = height - 1 - row
+		}
+		if row >= radius {
+			continue
+		}
+		for x := 0; x < width; x++ {
+			col := x
+			if col >= width-radius {
+				col = width - 1 - col
+			}
+			if col >= radius {
+				continue
+			}
+			cov := uint32(corner[row*radius+col])
+			if cov == 255 {
+				continue
+			}
+			i := y*stride + x*4
+			for k := 0; k < 4; k++ {
+				pix[i+k] = uint8(uint32(pix[i+k]) * cov / 255)
+			}
+		}
+	}
+}
+
 func maxInt(a, b int) int {
 	if a > b {
+		return a
+	}
+	return b
+}
+
+func minInt(a, b int) int {
+	if a < b {
 		return a
 	}
 	return b
