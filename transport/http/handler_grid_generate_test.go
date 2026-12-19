@@ -74,7 +74,7 @@ func TestGridGenerateRouteReturnsTemporaryWebPAsset(t *testing.T) {
 		t.Fatalf("status=%d body=%s", resp.Code, resp.Body.String())
 	}
 	var envelope struct {
-		OK   bool                        `json:"ok"`
+		OK   bool                         `json:"ok"`
 		Data core.GridImageGenerateResult `json:"data"`
 	}
 	if err := json.Unmarshal(resp.Body.Bytes(), &envelope); err != nil {

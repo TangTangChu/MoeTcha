@@ -192,12 +192,12 @@ func TestSQLiteIPAttemptTracker(t *testing.T) {
 func TestSQLiteTokenSignVerify(t *testing.T) {
 	store := newTestSQLiteStore(t)
 	policy := TokenPolicy{
-		Enabled:    true,
-		TTL:        5 * time.Minute,
-		SingleUse:  true,
-		BindIP:     true,
+		Enabled:     true,
+		TTL:         5 * time.Minute,
+		SingleUse:   true,
+		BindIP:      true,
 		BindSession: true,
-		SigningKey: "test-secret-key-32bytes-long!!",
+		SigningKey:  "test-secret-key-32bytes-long!!",
 	}
 
 	ctx := VerifyContext{
