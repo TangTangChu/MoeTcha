@@ -62,4 +62,4 @@ moetcha editor --port 0       # 由系统分配空闲端口
 
 ## 接口
 
-HTTP 接口参见 [API.md](../API.md) 的「素材编辑器」一节。
+请求参数和响应示例见[素材编辑器 API](../API.md#素材编辑器)。[OpenAPI 文件](openapi.json)为这些路径单独指定了服务地址。

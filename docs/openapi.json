@@ -1,0 +1,4919 @@
+{
+  "components": {
+    "schemas": {
+      "ChallengeResponse": {
+        "properties": {
+          "click": {
+            "$ref": "#/components/schemas/ClickChallengePublic"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridChallengePublic"
+          },
+          "question": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "grid",
+              "click"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "type",
+          "question",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "ClickChallengePublic": {
+        "properties": {
+          "image": {
+            "$ref": "#/components/schemas/ClickItemPublic"
+          },
+          "required": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "type": "object"
+      },
+      "ClickConfig": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ClickImageMeta": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "type": "array"
+          },
+          "work": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "regions"
+        ],
+        "type": "object"
+      },
+      "ClickItemPublic": {
+        "properties": {
+          "asset_key": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id",
+          "asset_key"
+        ],
+        "type": "object"
+      },
+      "ClickPoint": {
+        "description": "题图上的像素坐标，点数须等于 click.required",
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "ClickVerifyRequest": {
+        "properties": {
+          "points": {
+            "description": "题图上的像素坐标，点数须等于 click.required",
+            "items": {
+              "$ref": "#/components/schemas/ClickPoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "CropRect": {
+        "properties": {
+          "size": {
+            "type": "integer"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "size"
+        ],
+        "type": "object"
+      },
+      "Failure": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/apiError"
+          },
+          "ok": {
+            "enum": [
+              false
+            ],
+            "type": "boolean"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "request_id",
+          "timestamp",
+          "error"
+        ],
+        "type": "object"
+      },
+      "GridChallengePublic": {
+        "properties": {
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/GridItemPublic"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "images"
+        ],
+        "type": "object"
+      },
+      "GridConfig": {
+        "properties": {
+          "correct_max": {
+            "type": "integer"
+          },
+          "correct_min": {
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size",
+          "correct_min",
+          "correct_max"
+        ],
+        "type": "object"
+      },
+      "GridImageGenerateRequest": {
+        "properties": {
+          "apply_renderer": {
+            "description": "是否对整张合成图应用渲染和干扰效果，默认开启",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "background": {
+            "description": "背景色，可填 #RGB、#RGBA、#RRGGBB、#RRGGBBAA、black、white 或 transparent",
+            "type": "string"
+          },
+          "cols": {
+            "description": "columns 的别名",
+            "type": "integer"
+          },
+          "columns": {
+            "description": "列数",
+            "type": "integer"
+          },
+          "correct_count": {
+            "description": "正确图片的数量。随机选图时，默认按 correct_min 和 correct_max 确定数量。反向题用该区间决定干扰图的张数",
+            "type": "integer"
+          },
+          "correct_image_ids": {
+            "description": "正确图片的 ID。若同时提供 image_ids，必须从该列表中选择",
+            "items": {
+              "description": "正确图片的 ID。若同时提供 image_ids，必须从该列表中选择",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "correct_numbers": {
+            "description": "正确答案在 image_ids 中的序号，从 1 开始。若同时填写 correct_image_ids，两者须指向同一组图片",
+            "items": {
+              "description": "正确答案在 image_ids 中的序号，从 1 开始。若同时填写 correct_image_ids，两者须指向同一组图片",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "difficulty": {
+            "description": "仅对本次出题生效，省略时沿用服务端配置",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "type": "string"
+          },
+          "dimension": {
+            "description": "限定随机选取的范围。填入 tag_groups 中的组名，不能与 tag 或 tags 同时使用",
+            "type": "string"
+          },
+          "distractor_image_ids": {
+            "description": "指定部分干扰图，其余由服务端按难度补齐。不能与 image_ids 同时使用",
+            "items": {
+              "description": "指定部分干扰图，其余由服务端按难度补齐。不能与 image_ids 同时使用",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exclude_image_ids": {
+            "description": "随机选图时排除的图片 ID。不能与 image_ids、correct_image_ids 或 distractor_image_ids 同时使用",
+            "items": {
+              "description": "随机选图时排除的图片 ID。不能与 image_ids、correct_image_ids 或 distractor_image_ids 同时使用",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "fit": {
+            "description": "缩放方式，默认 cover",
+            "enum": [
+              "cover",
+              "contain",
+              "stretch"
+            ],
+            "type": "string"
+          },
+          "format": {
+            "description": "输出格式默认为 webp。导出 JPEG 时，编码器将透明区域合成到白色背景上",
+            "enum": [
+              "webp",
+              "png",
+              "jpeg"
+            ],
+            "type": "string"
+          },
+          "gap": {
+            "description": "图块间距，0–256 像素",
+            "type": "integer"
+          },
+          "image_count": {
+            "description": "图片总数，取值为 1–100。随机选图时默认沿用素材包配置",
+            "type": "integer"
+          },
+          "image_ids": {
+            "description": "按顺序列出全部图片，可填 pack_id:image_id 或单独填写 image_id。还须指定目标或正确答案",
+            "items": {
+              "description": "按顺序列出全部图片，可填 pack_id:image_id 或单独填写 image_id。还须指定目标或正确答案",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label_background": {
+            "description": "编号底色，格式同 background",
+            "type": "string"
+          },
+          "label_color": {
+            "description": "编号文字颜色，格式同 background",
+            "type": "string"
+          },
+          "label_position": {
+            "description": "编号位置，默认 top_left",
+            "enum": [
+              "top_left",
+              "top_right",
+              "bottom_left",
+              "bottom_right",
+              "center"
+            ],
+            "type": "string"
+          },
+          "label_scale": {
+            "description": "编号的缩放倍数，取值为 1–48。设为 0 时按图块尺寸自动调整",
+            "type": "integer"
+          },
+          "match": {
+            "description": "与 tags 一起使用。any 表示匹配任意一项（默认），all 表示必须全部匹配",
+            "enum": [
+              "any",
+              "all"
+            ],
+            "type": "string"
+          },
+          "negate": {
+            "description": "设为 true 时，符合条件的图片用作干扰项。须指定 tag 或 tags",
+            "type": "boolean"
+          },
+          "padding": {
+            "description": "外边距，0–512 像素",
+            "type": "integer"
+          },
+          "quality": {
+            "description": "WebP 和 JPEG 的编码质量，取值为 1–100，默认 80。此项不影响 PNG",
+            "type": "integer"
+          },
+          "rows": {
+            "description": "网格行数。若未指定行列布局，服务端会尽量将图片排成正方形",
+            "type": "integer"
+          },
+          "seed": {
+            "description": "用于复现选图的随机种子",
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "show_labels": {
+            "description": "默认从 1 开始编号。设为 false 可隐藏编号",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "shuffle": {
+            "description": "合成前默认打乱图片顺序。设为 false 可保留原有排列",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "size": {
+            "description": "image_count 的别名。若两项都填，数值须一致",
+            "type": "integer"
+          },
+          "tag": {
+            "description": "单个标签、作品名或角色名",
+            "type": "string"
+          },
+          "tags": {
+            "description": "去重后最多包含 4 个目标，不能与 tag 同时使用",
+            "items": {
+              "description": "去重后最多包含 4 个目标，不能与 tag 同时使用",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "temporary_ttl_seconds": {
+            "description": "临时图片的有效期，取值为 0–86400 秒。设为 0 时沿用 CAPTCHA_TTL",
+            "type": "integer"
+          },
+          "tile_height": {
+            "description": "单格高度，16–2048 像素，默认 160",
+            "type": "integer"
+          },
+          "tile_radius": {
+            "description": "圆角半径，默认 0。取值为 0–256 像素，且不能超过图块短边的一半",
+            "type": "integer"
+          },
+          "tile_width": {
+            "description": "单格宽度，16–2048 像素，默认 160",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GridImageGenerateResult": {
+        "properties": {
+          "apply_renderer": {
+            "type": "boolean"
+          },
+          "asset_key": {
+            "type": "string"
+          },
+          "asset_url": {
+            "type": "string"
+          },
+          "background": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "integer"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "correct_count": {
+            "type": "integer"
+          },
+          "correct_image_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "correct_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fit": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "gap": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image_count": {
+            "type": "integer"
+          },
+          "label_background": {
+            "type": "string"
+          },
+          "label_color": {
+            "type": "string"
+          },
+          "label_position": {
+            "type": "string"
+          },
+          "label_scale": {
+            "type": "integer"
+          },
+          "match": {
+            "type": "string"
+          },
+          "negate": {
+            "type": "boolean"
+          },
+          "padding": {
+            "type": "integer"
+          },
+          "quality": {
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "seed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "show_labels": {
+            "type": "boolean"
+          },
+          "shuffle": {
+            "type": "boolean"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "tag_display": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tile_height": {
+            "type": "integer"
+          },
+          "tile_radius": {
+            "type": "integer"
+          },
+          "tile_width": {
+            "type": "integer"
+          },
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/GridImageGeneratedTile"
+            },
+            "type": "array"
+          },
+          "width": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "asset_key",
+          "asset_url",
+          "content_type",
+          "created_at",
+          "expires_at",
+          "tag",
+          "tag_display",
+          "tags",
+          "negate",
+          "question",
+          "difficulty",
+          "seed",
+          "image_count",
+          "correct_count",
+          "correct_numbers",
+          "correct_image_ids",
+          "width",
+          "height",
+          "rows",
+          "columns",
+          "tile_width",
+          "tile_height",
+          "tile_radius",
+          "gap",
+          "padding",
+          "fit",
+          "background",
+          "format",
+          "quality",
+          "shuffle",
+          "show_labels",
+          "label_scale",
+          "label_position",
+          "label_color",
+          "label_background",
+          "apply_renderer",
+          "tiles"
+        ],
+        "type": "object"
+      },
+      "GridImageGeneratedTile": {
+        "properties": {
+          "character": {
+            "type": "string"
+          },
+          "correct": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "image_id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "work": {
+            "type": "string"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "image_id",
+          "file",
+          "tags",
+          "correct",
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "GridImageMeta": {
+        "properties": {
+          "character": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "work": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "GridItemPublic": {
+        "properties": {
+          "asset_key": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id",
+          "asset_key"
+        ],
+        "type": "object"
+      },
+      "GridVerifyRequest": {
+        "properties": {
+          "image_ids": {
+            "description": "所选图片的 image_id 列表，仅限本次会话",
+            "items": {
+              "description": "所选图片的 image_id 列表，仅限本次会话",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "image_ids"
+        ],
+        "type": "object"
+      },
+      "ImageFile": {
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "bytes",
+          "width",
+          "height",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "IndexerCounts": {
+        "properties": {
+          "click_images": {
+            "type": "integer"
+          },
+          "click_tags": {
+            "type": "integer"
+          },
+          "grid_images": {
+            "type": "integer"
+          },
+          "grid_tags": {
+            "type": "integer"
+          },
+          "packs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "packs",
+          "grid_images",
+          "grid_tags",
+          "click_images",
+          "click_tags"
+        ],
+        "type": "object"
+      },
+      "InspectResult": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/IndexerCounts"
+          },
+          "error": {
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array"
+          },
+          "loadable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "loadable",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "Issue": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          }
+        },
+        "required": [
+          "scope",
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "Meta": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "click": {
+            "$ref": "#/components/schemas/ClickConfig"
+          },
+          "click_images": {
+            "items": {
+              "$ref": "#/components/schemas/ClickImageMeta"
+            },
+            "type": "array"
+          },
+          "description": {
+            "type": "string"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridConfig"
+          },
+          "grid_images": {
+            "items": {
+              "$ref": "#/components/schemas/GridImageMeta"
+            },
+            "type": "array"
+          },
+          "pack_name": {
+            "type": "string"
+          },
+          "tag_defs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TagDef"
+            },
+            "type": "object"
+          },
+          "tag_groups": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack_name"
+        ],
+        "type": "object"
+      },
+      "Metrics": {
+        "properties": {
+          "active_sessions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "assets_served": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "challenges_click": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "challenges_generated": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "challenges_grid": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "grid_images_generated": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "verifications_fail": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "verifications_ok": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assets_served",
+          "challenges_click",
+          "challenges_generated",
+          "challenges_grid",
+          "grid_images_generated",
+          "verifications_fail",
+          "verifications_ok"
+        ],
+        "type": "object"
+      },
+      "PackData": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ImageFile"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "total_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "meta",
+          "files",
+          "issues",
+          "updated_at",
+          "total_bytes"
+        ],
+        "type": "object"
+      },
+      "PackSummary": {
+        "properties": {
+          "broken": {
+            "type": "string"
+          },
+          "click_images": {
+            "type": "integer"
+          },
+          "dangling_tags": {
+            "type": "integer"
+          },
+          "grid_images": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "integer"
+          },
+          "pack_name": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pack_name",
+          "grid_images",
+          "click_images",
+          "tags",
+          "dangling_tags",
+          "issues",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PreviewClick": {
+        "properties": {
+          "asset_key": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "type": "array"
+          },
+          "required": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asset_key",
+          "image_id",
+          "file",
+          "required",
+          "regions"
+        ],
+        "type": "object"
+      },
+      "PreviewGrid": {
+        "properties": {
+          "correct_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewGridImage"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "images",
+          "correct_numbers"
+        ],
+        "type": "object"
+      },
+      "PreviewGridImage": {
+        "properties": {
+          "asset_key": {
+            "type": "string"
+          },
+          "correct": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "image_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_key",
+          "image_id",
+          "file",
+          "correct"
+        ],
+        "type": "object"
+      },
+      "PreviewResult": {
+        "properties": {
+          "click": {
+            "$ref": "#/components/schemas/PreviewClick"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/PreviewGrid"
+          },
+          "question": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "grid",
+              "click"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "question",
+          "tag",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "Region": {
+        "properties": {
+          "height": {
+            "type": "integer"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tag",
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "TagDef": {
+        "properties": {
+          "implies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "similar": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "Target": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "index": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "VerifyResult": {
+        "properties": {
+          "code": {
+            "enum": [
+              "DUPLICATE_REGION",
+              "EMPTY_IMAGE_ID",
+              "NO_POINTS",
+              "NO_REGIONS",
+              "NO_SELECTION",
+              "POINT_OUT_OF_REGION",
+              "TYPE_MISMATCH",
+              "WRONG_CLICK_COUNT",
+              "WRONG_COUNT",
+              "WRONG_SELECTION"
+            ],
+            "type": "string"
+          },
+          "correct": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "solved": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "solved"
+        ],
+        "type": "object"
+      },
+      "apiError": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "createPackRequest": {
+        "properties": {
+          "id": {
+            "description": "新素材包的目录名",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "cropRequest": {
+        "properties": {
+          "name": {
+            "description": "裁剪后的文件名",
+            "type": "string"
+          },
+          "quality": {
+            "description": "WebP 编码质量，取值为 1–100。省略或超出范围时沿用编辑器配置",
+            "type": "integer"
+          },
+          "size": {
+            "description": "正方形裁剪框的边长，单位为像素",
+            "type": "integer"
+          },
+          "source": {
+            "description": "源图片的文件名",
+            "type": "string"
+          },
+          "x": {
+            "description": "裁剪框左上角横坐标，默认 0",
+            "type": "integer"
+          },
+          "y": {
+            "description": "裁剪框左上角纵坐标，默认 0",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "name",
+          "size"
+        ],
+        "type": "object"
+      },
+      "cropStateResult": {
+        "properties": {
+          "rect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CropRect"
+              },
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true,
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rect"
+        ],
+        "type": "object"
+      },
+      "deleteResult": {
+        "properties": {
+          "deleted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "healthResult": {
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "text",
+          "method"
+        ],
+        "type": "object"
+      },
+      "overviewResult": {
+        "properties": {
+          "difficulty": {
+            "type": "string"
+          },
+          "max_upload_mb": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "packs": {
+            "type": "integer"
+          },
+          "packs_dir": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "boolean"
+          },
+          "token_required": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "packs_dir",
+          "packs",
+          "token_required",
+          "max_upload_mb",
+          "difficulty",
+          "preview"
+        ],
+        "type": "object"
+      },
+      "packListResult": {
+        "properties": {
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/PackSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "packs"
+        ],
+        "type": "object"
+      },
+      "previewRequest": {
+        "properties": {
+          "difficulty": {
+            "description": "仅对本次出题生效，省略时沿用服务端配置",
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ],
+            "type": "string"
+          },
+          "dimension": {
+            "description": "从 tag_groups 中指定的分组随机选择目标，不能同时指定具体标签、作品或角色",
+            "type": "string"
+          },
+          "kind": {
+            "description": "默认为 random，服务端根据可用素材随机选择题型",
+            "enum": [
+              "grid",
+              "click",
+              "random"
+            ],
+            "type": "string"
+          },
+          "match": {
+            "description": "与 tags 一起使用。any 表示匹配任意一项（默认），all 表示必须全部匹配",
+            "enum": [
+              "any",
+              "all"
+            ],
+            "type": "string"
+          },
+          "negate": {
+            "description": "设为 true 时出反向题，要求选出或点击不符合条件的部分。须先指定目标",
+            "type": "boolean"
+          },
+          "tag": {
+            "description": "单个标签、作品名或角色名",
+            "type": "string"
+          },
+          "tags": {
+            "description": "最多包含 4 个目标，不能与 tag 同时使用",
+            "items": {
+              "description": "最多包含 4 个目标，不能与 tag 同时使用",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "resetCropRequest": {
+        "properties": {
+          "name": {
+            "description": "要还原的文件名",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "validationResult": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "issues",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "verifyRequest": {
+        "anyOf": [
+          {
+            "required": [
+              "grid"
+            ],
+            "type": "object"
+          },
+          {
+            "required": [
+              "click"
+            ],
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "click": {
+            "$ref": "#/components/schemas/ClickVerifyRequest"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/GridVerifyRequest"
+          },
+          "session_id": {
+            "description": "出题时返回的会话 ID",
+            "type": "string"
+          },
+          "token": {
+            "description": "若获取验证码时收到了 token，请原样传回",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "APIToken": {
+        "in": "header",
+        "name": "X-API-Token",
+        "type": "apiKey"
+      },
+      "Bearer": {
+        "description": "`API_TOKENS` 中的任一令牌",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "EditorCookie": {
+        "in": "cookie",
+        "name": "moetcha_editor_token",
+        "type": "apiKey"
+      },
+      "EditorToken": {
+        "in": "header",
+        "name": "X-Editor-Token",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "验证码服务与素材编辑器分别监听不同的端口。设置 `API_TOKENS` 后，网格合成和指标查询需要鉴权。设置 `EDITOR_TOKEN` 后，编辑器的所有接口都要验证令牌。\n\n客户端可用 `X-Request-ID` 指定请求标识。响应头中的值与 JSON 的 `request_id` 一致。",
+    "title": "MoeTcha API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/overview": {
+      "get": {
+        "description": "查看版本、素材包目录及数量、单个文件的上传上限和默认难度。`token_required` 表示是否需要令牌，`preview` 表示能否预览。",
+        "operationId": "get_api_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/overviewResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "查看编辑器概况"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "查看编辑器概况",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs": {
+      "get": {
+        "description": "列表按 ID 排序。每项列出图片、标签、悬空标签和校验问题的数量，以及最近更新时间。",
+        "operationId": "get_api_packs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/packListResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "列出素材包"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "列出素材包",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "post": {
+        "description": "编辑器以 `id` 为目录名创建空素材包，并将默认配置写入 `meta.json`。",
+        "operationId": "post_api_packs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "NewPack": {
+                  "value": {
+                    "id": "demo"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/createPackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PackData"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "新建素材包"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_REQUEST / BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_EXISTS"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "新建素材包",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}": {
+      "delete": {
+        "description": "编辑器会删除整个目录及其中的所有文件。此操作无法撤销。",
+        "operationId": "delete_api_packs_id",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/deleteResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "删除素材包"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "删除素材包",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "get": {
+        "description": "返回元数据、文件清单和校验问题。",
+        "operationId": "get_api_packs_id",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PackData"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "读取素材包"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "读取素材包",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/compose": {
+      "post": {
+        "description": "参数和响应字段与 `POST /grid/generate` 相同。请求体上限为 1 MiB。`asset_url` 指向编辑器的预览图地址。素材不足时，服务端返回 HTTP 409。",
+        "operationId": "post_api_packs_id_compose",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridImageGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GridImageGenerateResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "在指定素材包中合成网格图"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_REQUEST / BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND / PREVIEW_UNAVAILABLE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PREVIEW_UNAVAILABLE"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "在指定素材包中合成网格图",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/crop": {
+      "get": {
+        "description": "`data.rect` 包含上次裁剪框的左上角坐标和边长。没有记录时，该值为 `null`。",
+        "operationId": "get_api_packs_id_crop",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "素材包内的文件名，不含目录",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/cropStateResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "读取上次裁剪范围"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH / BAD_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "读取上次裁剪范围",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "post": {
+        "description": "编辑器从 `source` 的取景原图中裁出正方形，写入 `name` 指定的文件。两者同名时更新当前图片。名称不同时保留源文件，若目标已存在则覆盖。",
+        "operationId": "post_api_packs_id_crop",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "Crop": {
+                  "value": {
+                    "source": "cat.webp",
+                    "name": "detail.webp",
+                    "x": 10,
+                    "y": 20,
+                    "size": 160,
+                    "quality": 80
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/cropRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImageFile"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "裁剪图片"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH / BAD_REQUEST / INVALID_CROP"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "IMAGE_DECODE_FAILED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "裁剪图片",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/crop/reset": {
+      "post": {
+        "description": "用取景原图替换 `name` 指定的文件。",
+        "operationId": "post_api_packs_id_crop_reset",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/resetCropRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImageFile"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "还原裁剪"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH / BAD_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "还原裁剪",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/file": {
+      "delete": {
+        "description": "如果 `meta.json` 仍引用该文件，编辑器会拒绝删除并返回 HTTP 409。",
+        "operationId": "delete_api_packs_id_file",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "素材包内的文件名，不含目录",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/deleteResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "删除图片"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH / BAD_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "FILE_IN_USE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "删除图片",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "get": {
+        "description": "省略 `w` 时，编辑器返回当前文件，支持 `ETag` 和范围请求。缩略图的缓存有效期为一天。更新图片后，客户端可更改 URL 中的 `v` 参数，让浏览器重新下载。服务端会忽略该值。",
+        "operationId": "get_api_packs_id_file",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "素材包内的文件名，不含目录",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "传入正整数可获取缩略图，宽度限制在 32–1024 像素之间",
+            "in": "query",
+            "name": "w",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/bmp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "读取图片或缩略图"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH / BAD_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "IMAGE_DECODE_FAILED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "读取图片或缩略图",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/images": {
+      "post": {
+        "description": "编辑器将图片转换为 WebP，保留原始尺寸。`EDITOR_MAX_UPLOAD_MB` 限制单个文件的大小（默认 32 MiB），`MAX_SOURCE_IMAGE_PIXELS` 指定像素数上限。",
+        "operationId": "post_api_packs_id_images",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImageFile"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "上传单张图片"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH / BAD_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNSUPPORTED_MEDIA"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "IMAGE_DECODE_FAILED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "上传单张图片",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/inspect": {
+      "post": {
+        "description": "编辑器调用与验证码服务相同的加载器读取素材并建立索引。`data.loadable` 为 `true` 时，可在 `data.counts` 中查看统计结果。",
+        "operationId": "post_api_packs_id_inspect",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InspectResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "检查素材包能否加载"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "检查素材包能否加载",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/meta": {
+      "put": {
+        "description": "提交完整的 `meta.json`，大小不超过 8 MiB。保存时，编辑器保留 `extra` 和其他未知的顶层字段。\n\n若校验失败，原文件保持不变。HTTP 422 响应中的 `error.details` 列出每个问题及其位置。",
+        "operationId": "put_api_packs_id_meta",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Meta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PackData"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "保存素材包元数据"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Validation": {
+                    "value": {
+                      "ok": false,
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "素材包校验不通过",
+                        "details": [
+                          {
+                            "scope": "grid_images[0]",
+                            "code": "IMAGE_TAGS_EMPTY",
+                            "message": "Grid 图片「a.webp」至少需要一个标签",
+                            "target": {
+                              "kind": "grid",
+                              "file": "a.webp"
+                            }
+                          }
+                        ]
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "保存素材包元数据",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/original": {
+      "get": {
+        "description": "若缓存中没有原图，编辑器会用当前图片创建一份。",
+        "operationId": "get_api_packs_id_original",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "素材包内的文件名，不含目录",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "读取取景原图"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH / BAD_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "读取取景原图",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/preview": {
+      "post": {
+        "description": "编辑器从指定素材包中出一道题，并返回题面、源文件名和正确答案。预览网格题时，可在 `tag` 或 `tags` 中填写作品名或角色名。点击题只按区域标签匹配，若有多个目标，不能使用 `match=all`。",
+        "operationId": "post_api_packs_id_preview",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "Preview": {
+                  "value": {
+                    "kind": "grid",
+                    "match": "all",
+                    "tags": [
+                      "紫发",
+                      "碧瞳"
+                    ]
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/previewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PreviewResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "预览题目和答案"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_REQUEST / BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND / PREVIEW_UNAVAILABLE"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PREVIEW_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "预览题目和答案",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/packs/{id}/validate": {
+      "post": {
+        "description": "编辑器只检查已保存的内容，不修改文件。`data.ok` 表示校验是否通过，`data.issues` 列出发现的问题。",
+        "operationId": "post_api_packs_id_validate",
+        "parameters": [
+          {
+            "description": "素材包 ID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/validationResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "校验素材包"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_PATH"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PACK_NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "校验素材包",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/api/preview/asset/{key}": {
+      "get": {
+        "description": "用预览题目或合成网格图时获得的 `asset_key` 下载图片。编辑器只在内存中保存预览图，过期后再访问会收到 HTTP 404。",
+        "operationId": "get_api_preview_asset_key",
+        "parameters": [
+          {
+            "description": "出题或合成时返回的 `asset_key`",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "读取预览图"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "EditorToken": []
+          },
+          {
+            "EditorCookie": []
+          },
+          {}
+        ],
+        "summary": "读取预览图",
+        "tags": [
+          "素材编辑器"
+        ]
+      },
+      "servers": [
+        {
+          "description": "素材编辑器",
+          "url": "http://127.0.0.1:8081"
+        }
+      ]
+    },
+    "/asset/{key}": {
+      "get": {
+        "description": "将路径中的 `{key}` 替换为 `asset_key`。此接口无须鉴权，任何持有链接的人都能在有效期内多次下载图片。\n\n`CAPTCHA_TTL` 指定图片的有效期，默认为 2 分钟。资源过期或不存在时，服务端均返回 HTTP 404。\n\n```bash\ncurl \"http://localhost:8080/asset/a1b2c3d4\" --output image.webp\n```",
+        "operationId": "get_asset_key",
+        "parameters": [
+          {
+            "description": "出题或合成时返回的 `asset_key`",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "读取临时图片"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "SERVICE_UNINITIALIZED"
+          }
+        },
+        "summary": "读取临时图片",
+        "tags": [
+          "验证码服务"
+        ]
+      }
+    },
+    "/challenge": {
+      "get": {
+        "description": "`tag`、`work`、`character` 和 `tags` 最多选一项。若不指定目标，可用 `dimension` 限定随机出题的范围。参数组合无效或没有符合条件的素材时，服务端返回 HTTP 400。\n\n**网格题（Grid）** 可按标签、作品名或角色名出题。难度越高，系统越倾向于用相似的图片作干扰项，例如同一作品中的其他角色。\n\n**点击题（Click）** 不支持 `work`、`character`，也不能要求一个区域同时匹配多个标签（`match=all`）。素材包未设置 `count` 时，`easy` 可能减少所需的点击次数，`medium` 和 `hard` 则要求点选全部符合条件的区域。\n\n复合题和反向题使用内置模板。其他题目按素材包中的 `question` 生成题面。\n\n根据 `data.type` 读取 `data.grid` 或 `data.click`，用 `asset_key` 下载图片。`image_id` 是 16 位十六进制随机标识，仅在本次会话内有效。回答网格题时，请原样传回所选图片的 ID。\n\n`expires_at` 表示过期时间，采用 RFC 3339 格式。仅当 `CAPTCHA_TOKEN_ENABLED=true` 时，响应中才可能包含 `token`。\n\n```bash\ncurl \"http://localhost:8080/challenge\"\ncurl -G \"http://localhost:8080/challenge\" --data-urlencode \"type=grid\" --data-urlencode \"tag=紫发\"\ncurl -G \"http://localhost:8080/challenge\" --data-urlencode \"tags=紫发,碧瞳\" -d \"match=all\"\ncurl -G \"http://localhost:8080/challenge\" --data-urlencode \"tag=金发\" -d \"negate=true\"\ncurl -G \"http://localhost:8080/challenge\" --data-urlencode \"dimension=发色\"\n```",
+        "operationId": "get_challenge",
+        "parameters": [
+          {
+            "description": "按角色出题，仅限 Grid",
+            "in": "query",
+            "name": "character",
+            "schema": {
+              "description": "按角色出题，仅限 Grid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "仅对本次出题生效，省略时沿用服务端配置",
+            "in": "query",
+            "name": "difficulty",
+            "schema": {
+              "description": "仅对本次出题生效，省略时沿用服务端配置",
+              "enum": [
+                "easy",
+                "medium",
+                "hard"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "从 tag_groups 中指定的分组随机选择目标，不能同时指定具体标签、作品或角色",
+            "in": "query",
+            "name": "dimension",
+            "schema": {
+              "description": "从 tag_groups 中指定的分组随机选择目标，不能同时指定具体标签、作品或角色",
+              "type": "string"
+            }
+          },
+          {
+            "description": "与 tags 一起使用。any 表示匹配任意一项（默认），all 表示必须全部匹配",
+            "in": "query",
+            "name": "match",
+            "schema": {
+              "description": "与 tags 一起使用。any 表示匹配任意一项（默认），all 表示必须全部匹配",
+              "enum": [
+                "any",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "设为 true 时出反向题，要求选出或点击不符合条件的部分。须先指定目标",
+            "in": "query",
+            "name": "negate",
+            "schema": {
+              "description": "设为 true 时出反向题，要求选出或点击不符合条件的部分。须先指定目标",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "单个标签、作品名或角色名",
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "description": "单个标签、作品名或角色名",
+              "type": "string"
+            }
+          },
+          {
+            "description": "用英文逗号分隔多个目标，去重后最多 4 个",
+            "in": "query",
+            "name": "tags",
+            "schema": {
+              "description": "用英文逗号分隔多个目标，去重后最多 4 个",
+              "type": "string"
+            }
+          },
+          {
+            "description": "默认为 random，服务端根据可用素材随机选择题型",
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "description": "默认为 random，服务端根据可用素材随机选择题型",
+              "enum": [
+                "grid",
+                "click",
+                "random"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "按作品出题，仅限 Grid",
+            "in": "query",
+            "name": "work",
+            "schema": {
+              "description": "按作品出题，仅限 Grid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Click": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "session_id": "2f0c8e1b9a9c4e1f1a3b2c4d5e6f7788",
+                        "type": "click",
+                        "question": "请点击图中 2 个「猫」",
+                        "expires_at": "2026-08-01T12:02:00Z",
+                        "click": {
+                          "image": {
+                            "image_id": "e3b0c44298fc1c14",
+                            "asset_key": "a1b2c3d4"
+                          },
+                          "required": 2
+                        }
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  },
+                  "Grid": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "session_id": "2f0c8e1b9a9c4e1f1a3b2c4d5e6f7788",
+                        "type": "grid",
+                        "question": "请选择所有包含【猫】的图片",
+                        "expires_at": "2026-08-01T12:02:00Z",
+                        "grid": {
+                          "images": [
+                            {
+                              "image_id": "e3b0c44298fc1c14",
+                              "asset_key": "a1b2c3d4"
+                            },
+                            {
+                              "image_id": "51df028fa67e2d0a",
+                              "asset_key": "b2c3d4e5"
+                            }
+                          ]
+                        },
+                        "token": "signed-token"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ChallengeResponse"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "获取验证码"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_REQUEST"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "重试前建议等待的秒数",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "SERVICE_UNINITIALIZED / INTERNAL"
+          }
+        },
+        "summary": "获取验证码",
+        "tags": [
+          "验证码服务"
+        ]
+      }
+    },
+    "/grid/generate": {
+      "post": {
+        "description": "请求体最多 1 MiB。发送空对象 `{}` 可让服务端随机选图。合成后，用 `asset_url` 下载网格图。`correct_numbers` 和 `tiles[].number` 均从 1 开始编号。只有指定多个目标时，响应才包含 `match`。\n\n此接口适合内部工具使用。响应中含有正确答案和真实素材 ID。后者由包 ID和去掉扩展名的文件名组成，例如 `animals:cat` 对应素材包 `animals` 中的 `cat.webp`。请限制访问，避免向验证码客户端泄露答案。",
+        "operationId": "post_grid_generate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "Grid": {
+                  "value": {
+                    "columns": 2,
+                    "correct_count": 1,
+                    "image_count": 2,
+                    "tag": "猫"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/GridImageGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Grid": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "id": "faed8f3c4d1245aea1f846f190a7a13f",
+                        "asset_key": "a1b2c3d4",
+                        "asset_url": "http://localhost:8080/asset/a1b2c3d4",
+                        "content_type": "image/webp",
+                        "created_at": "2026-08-01T12:00:00Z",
+                        "expires_at": "2026-08-01T12:02:00Z",
+                        "tag": "猫",
+                        "tag_display": "猫",
+                        "tags": [
+                          "猫"
+                        ],
+                        "negate": false,
+                        "question": "请选出所有「猫」",
+                        "difficulty": "easy",
+                        "seed": 9,
+                        "image_count": 2,
+                        "correct_count": 1,
+                        "correct_numbers": [
+                          1
+                        ],
+                        "correct_image_ids": [
+                          "animals:cat"
+                        ],
+                        "width": 320,
+                        "height": 160,
+                        "rows": 1,
+                        "columns": 2,
+                        "tile_width": 160,
+                        "tile_height": 160,
+                        "tile_radius": 0,
+                        "gap": 0,
+                        "padding": 0,
+                        "fit": "cover",
+                        "background": "#f2f2f2ff",
+                        "format": "webp",
+                        "quality": 80,
+                        "shuffle": true,
+                        "show_labels": true,
+                        "label_scale": 3,
+                        "label_position": "top_left",
+                        "label_color": "#ffffffff",
+                        "label_background": "#000000be",
+                        "apply_renderer": true,
+                        "tiles": [
+                          {
+                            "number": 1,
+                            "image_id": "animals:cat",
+                            "file": "cat.webp",
+                            "tags": [
+                              "猫"
+                            ],
+                            "work": "喵之家",
+                            "character": "小喵",
+                            "correct": true,
+                            "x": 0,
+                            "y": 0,
+                            "width": 160,
+                            "height": 160
+                          },
+                          {
+                            "number": 2,
+                            "image_id": "animals:dog",
+                            "file": "dog.webp",
+                            "tags": [
+                              "狗"
+                            ],
+                            "correct": false,
+                            "x": 160,
+                            "y": 0,
+                            "width": 160,
+                            "height": 160
+                          }
+                        ]
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GridImageGenerateResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "合成带编号的网格图"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "重试前建议等待的秒数",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL / SERVICE_UNINITIALIZED"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIToken": []
+          },
+          {}
+        ],
+        "summary": "合成带编号的网格图",
+        "tags": [
+          "验证码服务"
+        ]
+      }
+    },
+    "/healthz": {
+      "delete": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "delete_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "DELETE": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "DELETE"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "get": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "get_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "GET": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "GET"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "head": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "head_healthz",
+        "responses": {
+          "200": {
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "options": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "options_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "OPTIONS": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "OPTIONS"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          },
+          "204": {
+            "description": "CORS 预检，无响应体"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "patch": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "patch_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "PATCH": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "PATCH"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "post": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "post_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "POST": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "POST"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "put": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "put_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "PUT": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "PUT"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "trace": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "trace_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "TRACE": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "TRACE"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      },
+      "x-connect": {
+        "description": "`data.method` 显示本次请求使用的 HTTP 方法。`HEAD` 仅返回响应头。启用 CORS 后，`OPTIONS` 的状态码为 204。\n\nOpenAPI 3.0 未定义 `CONNECT`，因此规范文件用扩展字段 `x-connect` 记录它。\n\n```bash\ncurl -X POST \"http://localhost:8080/healthz\"\n```",
+        "operationId": "connect_healthz",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "CONNECT": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "status": 200,
+                        "text": "Ciallo～(∠・ω\u003c )⌒★",
+                        "method": "CONNECT"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/healthResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "健康检查"
+          }
+        },
+        "summary": "健康检查",
+        "tags": [
+          "验证码服务"
+        ]
+      }
+    },
+    "/metrics": {
+      "get": {
+        "description": "计数器记录进程启动以来的累计值，重启后清零。若存储后端支持会话统计，`active_sessions` 显示当前活跃会话数。",
+        "operationId": "get_metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Snapshot": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "assets_served": 0,
+                        "challenges_click": 0,
+                        "challenges_generated": 0,
+                        "challenges_grid": 0,
+                        "grid_images_generated": 0,
+                        "verifications_fail": 0,
+                        "verifications_ok": 0
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Metrics"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "查看运行指标"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "UNAUTHORIZED"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          },
+          {
+            "APIToken": []
+          },
+          {}
+        ],
+        "summary": "查看运行指标",
+        "tags": [
+          "验证码服务"
+        ]
+      }
+    },
+    "/verify": {
+      "post": {
+        "description": "请求体最多 1 MiB。网格题的答案填在 `grid.image_ids` 中，点击题的坐标填在 `click.points` 中。无须指定 `type`。如果同时提供两项，服务端只读取与当前题型对应的字段。\n\n坐标以题图左上角为原点，单位为像素。请按 `click.required` 指定的次数点击，每次选中一个不同的目标区域。\n\n**无论答对还是答错，服务端都返回 HTTP 200。** 请查看 `data.solved` 判断结果。\n\n- `true` 表示验证通过。响应包含 `data.correct` 和 `data.total`，本次会话随即结束。\n- `false` 表示答案有误。`data.code` 和 `data.reason` 说明原因。服务端不会透露答对了几项或共有几项。\n\n答错后可在同一会话中重试。`CAPTCHA_MAX_ATTEMPTS` 指定验证上限，默认为 3 次。若会话已过期或已达上限，再次提交时服务端会返回 HTTP 410。此时请重新获取验证码。\n\n```bash\ncurl \"http://localhost:8080/verify\" -H \"Content-Type: application/json\" -d '{\"session_id\":\"...\",\"grid\":{\"image_ids\":[\"e3b0c44298fc1c14\"]}}'\n```",
+        "operationId": "post_verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "Click": {
+                  "value": {
+                    "click": {
+                      "points": [
+                        {
+                          "x": 42,
+                          "y": 73
+                        },
+                        {
+                          "x": 180,
+                          "y": 65
+                        }
+                      ]
+                    },
+                    "session_id": "2f0c8e1b9a9c4e1f1a3b2c4d5e6f7788"
+                  }
+                },
+                "Grid": {
+                  "value": {
+                    "session_id": "2f0c8e1b9a9c4e1f1a3b2c4d5e6f7788",
+                    "token": "signed-token",
+                    "grid": {
+                      "image_ids": [
+                        "e3b0c44298fc1c14"
+                      ]
+                    }
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/verifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "Correct": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "solved": true,
+                        "correct": 1,
+                        "total": 1
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  },
+                  "Incorrect": {
+                    "value": {
+                      "ok": true,
+                      "data": {
+                        "solved": false,
+                        "code": "WRONG_COUNT",
+                        "reason": "数量不匹配"
+                      },
+                      "request_id": "a1b2c3d4",
+                      "timestamp": "2026-08-01T12:00:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/VerifyResult"
+                    },
+                    "ok": {
+                      "enum": [
+                        true
+                      ],
+                      "type": "boolean"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "request_id",
+                    "timestamp",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "提交答案"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "BAD_REQUEST / EMPTY_SESSION / TOO_FAST / MISSING_GRID / MISSING_CLICK / CHALLENGE_MISSING / UNKNOWN_TYPE"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "TOKEN_INVALID"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "MISSING_UA / UA_MISMATCH / IP_MISMATCH"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "SESSION_EXPIRED"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "TOO_MANY_ATTEMPTS / HIGH_FAIL_RATIO / RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "重试前建议等待的秒数",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "INTERNAL"
+          }
+        },
+        "summary": "提交答案",
+        "tags": [
+          "验证码服务"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "验证码服务",
+      "url": "http://localhost:8080"
+    }
+  ]
+}
