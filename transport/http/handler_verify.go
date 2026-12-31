@@ -9,8 +9,8 @@ import (
 )
 
 type verifyRequest struct {
-	SessionID string                   `json:"session_id"`
-	Token     string                   `json:"token"`
+	SessionID string                   `json:"session_id" doc:"出题时返回的会话 ID" required:"true"`
+	Token     string                   `json:"token" doc:"若获取验证码时收到了 token，请原样传回"`
 	Grid      *core.GridVerifyRequest  `json:"grid,omitempty"`
 	Click     *core.ClickVerifyRequest `json:"click,omitempty"`
 }

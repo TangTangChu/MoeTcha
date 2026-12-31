@@ -46,22 +46,8 @@ func (r *Router) registerRoutes() {
 	r.Engine.POST("/verify", r.handleVerify)
 	r.Engine.POST("/grid/generate", APIAuthMiddleware(r.APIAuth.Tokens), r.handleGridGenerate)
 	r.Engine.GET("/asset/:key", r.handleAsset)
-	r.Engine.Any("/healthz", func(c *gin.Context) {
-		respondOK(c, http.StatusOK, gin.H{
-			"status": http.StatusOK,
-			"text":   "Ciallo～(∠・ω< )⌒★",
-			"method": c.Request.Method,
-		})
-	})
-	r.Engine.GET("/metrics", APIAuthMiddleware(r.APIAuth.Tokens), func(c *gin.Context) {
-		snap := core.MetricsInstance.Snapshot()
-		if r.Service != nil && r.Service.SessionStore != nil {
-			if counter, ok := r.Service.SessionStore.(core.SessionCounter); ok {
-				snap["active_sessions"] = int64(counter.ActiveSessions())
-			}
-		}
-		respondOK(c, http.StatusOK, snap)
-	})
+	r.Engine.Any("/healthz", r.handleHealth)
+	r.Engine.GET("/metrics", APIAuthMiddleware(r.APIAuth.Tokens), r.handleMetrics)
 
 	// 未匹配路由统一返回 404 信封，而不是 gin 默认的裸 404。
 	r.Engine.NoRoute(func(c *gin.Context) {
@@ -71,4 +57,32 @@ func (r *Router) registerRoutes() {
 		respondErr(c, http.StatusMethodNotAllowed, CodeMethodNotAllowed, "不支持的请求方法："+c.Request.Method)
 	})
 	r.Engine.HandleMethodNotAllowed = true
+}
+
+type healthResult struct {
+	Status int    `json:"status"`
+	Text   string `json:"text"`
+	Method string `json:"method"`
+}
+
+func (r *Router) handleHealth(c *gin.Context) {
+	respondOK(c, http.StatusOK, health(c.Request.Method))
+}
+
+func health(method string) healthResult {
+	return healthResult{
+		Status: http.StatusOK,
+		Text:   "Ciallo～(∠・ω< )⌒★",
+		Method: method,
+	}
+}
+
+func (r *Router) handleMetrics(c *gin.Context) {
+	snap := core.MetricsInstance.Snapshot()
+	if r.Service != nil && r.Service.SessionStore != nil {
+		if counter, ok := r.Service.SessionStore.(core.SessionCounter); ok {
+			snap["active_sessions"] = int64(counter.ActiveSessions())
+		}
+	}
+	respondOK(c, http.StatusOK, snap)
 }

@@ -29,41 +29,41 @@ const (
 // 目标参数 tag / tags 二选一；显式选图参数（image_ids、correct_image_ids、
 // distractor_image_ids）与随机选图互斥，exclude_image_ids 只作用于随机选图。
 type GridImageGenerateRequest struct {
-	Tag                 string     `json:"tag"`
-	Tags                []string   `json:"tags"`              // 多目标复合出题，与 tag 二选一
-	Match               string     `json:"match"`             // any / all，tags 的匹配语义
-	Negate              bool       `json:"negate"`            // 反向：命中目标的图片充当干扰项
-	Dimension           string     `json:"dimension"`         // 维度分组名，把随机目标的池限定到该维度
-	ExcludeImageIDs     []string   `json:"exclude_image_ids"` // 随机选图时排除的图片
-	ImageCount          int        `json:"image_count"`
-	Size                int        `json:"size"`
-	CorrectCount        int        `json:"correct_count"`
-	ImageIDs            []string   `json:"image_ids"`
-	CorrectImageIDs     []string   `json:"correct_image_ids"`
-	CorrectNumbers      []int      `json:"correct_numbers"`
-	DistractorImageIDs  []string   `json:"distractor_image_ids"`
-	Difficulty          Difficulty `json:"difficulty"`
-	Rows                int        `json:"rows"`
-	Columns             int        `json:"columns"`
-	Cols                int        `json:"cols"`
-	TileWidth           int        `json:"tile_width"`
-	TileHeight          int        `json:"tile_height"`
-	TileRadius          int        `json:"tile_radius"`
-	Gap                 int        `json:"gap"`
-	Padding             int        `json:"padding"`
-	Fit                 string     `json:"fit"`
-	Background          string     `json:"background"`
-	ShowLabels          *bool      `json:"show_labels"`
-	LabelScale          int        `json:"label_scale"`
-	LabelPosition       string     `json:"label_position"`
-	LabelColor          string     `json:"label_color"`
-	LabelBackground     string     `json:"label_background"`
-	Format              string     `json:"format"`
-	Quality             int        `json:"quality"`
-	Shuffle             *bool      `json:"shuffle"`
-	Seed                *int64     `json:"seed"`
-	ApplyRenderer       *bool      `json:"apply_renderer"`
-	TemporaryTTLSeconds int        `json:"temporary_ttl_seconds"`
+	Tag                 string     `json:"tag" doc:"单个标签、作品名或角色名"`
+	Tags                []string   `json:"tags" doc:"去重后最多包含 4 个目标，不能与 tag 同时使用"`
+	Match               string     `json:"match" doc:"与 tags 一起使用。any 表示匹配任意一项（默认），all 表示必须全部匹配" enum:"any,all"`
+	Negate              bool       `json:"negate" doc:"设为 true 时，符合条件的图片用作干扰项。须指定 tag 或 tags"`
+	Dimension           string     `json:"dimension" doc:"限定随机选取的范围。填入 tag_groups 中的组名，不能与 tag 或 tags 同时使用"`
+	ExcludeImageIDs     []string   `json:"exclude_image_ids" doc:"随机选图时排除的图片 ID。不能与 image_ids、correct_image_ids 或 distractor_image_ids 同时使用"`
+	ImageCount          int        `json:"image_count" doc:"图片总数，取值为 1–100。随机选图时默认沿用素材包配置"`
+	Size                int        `json:"size" doc:"image_count 的别名。若两项都填，数值须一致"`
+	CorrectCount        int        `json:"correct_count" doc:"正确图片的数量。随机选图时，默认按 correct_min 和 correct_max 确定数量。反向题用该区间决定干扰图的张数"`
+	ImageIDs            []string   `json:"image_ids" doc:"按顺序列出全部图片，可填 pack_id:image_id 或单独填写 image_id。还须指定目标或正确答案"`
+	CorrectImageIDs     []string   `json:"correct_image_ids" doc:"正确图片的 ID。若同时提供 image_ids，必须从该列表中选择"`
+	CorrectNumbers      []int      `json:"correct_numbers" doc:"正确答案在 image_ids 中的序号，从 1 开始。若同时填写 correct_image_ids，两者须指向同一组图片"`
+	DistractorImageIDs  []string   `json:"distractor_image_ids" doc:"指定部分干扰图，其余由服务端按难度补齐。不能与 image_ids 同时使用"`
+	Difficulty          Difficulty `json:"difficulty" doc:"仅对本次出题生效，省略时沿用服务端配置" enum:"easy,medium,hard"`
+	Rows                int        `json:"rows" doc:"网格行数。若未指定行列布局，服务端会尽量将图片排成正方形"`
+	Columns             int        `json:"columns" doc:"列数"`
+	Cols                int        `json:"cols" doc:"columns 的别名"`
+	TileWidth           int        `json:"tile_width" doc:"单格宽度，16–2048 像素，默认 160"`
+	TileHeight          int        `json:"tile_height" doc:"单格高度，16–2048 像素，默认 160"`
+	TileRadius          int        `json:"tile_radius" doc:"圆角半径，默认 0。取值为 0–256 像素，且不能超过图块短边的一半"`
+	Gap                 int        `json:"gap" doc:"图块间距，0–256 像素"`
+	Padding             int        `json:"padding" doc:"外边距，0–512 像素"`
+	Fit                 string     `json:"fit" doc:"缩放方式，默认 cover" enum:"cover,contain,stretch"`
+	Background          string     `json:"background" doc:"背景色，可填 #RGB、#RGBA、#RRGGBB、#RRGGBBAA、black、white 或 transparent"`
+	ShowLabels          *bool      `json:"show_labels" doc:"默认从 1 开始编号。设为 false 可隐藏编号"`
+	LabelScale          int        `json:"label_scale" doc:"编号的缩放倍数，取值为 1–48。设为 0 时按图块尺寸自动调整"`
+	LabelPosition       string     `json:"label_position" doc:"编号位置，默认 top_left" enum:"top_left,top_right,bottom_left,bottom_right,center"`
+	LabelColor          string     `json:"label_color" doc:"编号文字颜色，格式同 background"`
+	LabelBackground     string     `json:"label_background" doc:"编号底色，格式同 background"`
+	Format              string     `json:"format" doc:"输出格式默认为 webp。导出 JPEG 时，编码器将透明区域合成到白色背景上" enum:"webp,png,jpeg"`
+	Quality             int        `json:"quality" doc:"WebP 和 JPEG 的编码质量，取值为 1–100，默认 80。此项不影响 PNG"`
+	Shuffle             *bool      `json:"shuffle" doc:"合成前默认打乱图片顺序。设为 false 可保留原有排列"`
+	Seed                *int64     `json:"seed" doc:"用于复现选图的随机种子"`
+	ApplyRenderer       *bool      `json:"apply_renderer" doc:"是否对整张合成图应用渲染和干扰效果，默认开启"`
+	TemporaryTTLSeconds int        `json:"temporary_ttl_seconds" doc:"临时图片的有效期，取值为 0–86400 秒。设为 0 时沿用 CAPTCHA_TTL"`
 }
 
 type GridImageGeneratedTile struct {

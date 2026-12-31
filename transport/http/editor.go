@@ -175,24 +175,51 @@ func respondEditorErr(c *gin.Context, err error) {
 
 // ───────────────────────── 元信息 ─────────────────────────
 
+type overviewResult struct {
+	Version       string `json:"version"`
+	PacksDir      string `json:"packs_dir"`
+	Packs         int    `json:"packs"`
+	TokenRequired bool   `json:"token_required"`
+	MaxUploadMB   int64  `json:"max_upload_mb"`
+	Difficulty    string `json:"difficulty"`
+	Preview       bool   `json:"preview"`
+}
+
 func (r *EditorRouter) handleOverview(c *gin.Context) {
 	packs, err := r.cfg.Store.List()
 	if err != nil {
 		respondEditorErr(c, err)
 		return
 	}
-	respondOK(c, http.StatusOK, gin.H{
-		"version":        r.cfg.Version,
-		"packs_dir":      r.cfg.Store.Root(),
-		"packs":          len(packs),
-		"token_required": strings.TrimSpace(r.cfg.Token) != "",
-		"max_upload_mb":  r.cfg.MaxUploadBytes / (1 << 20),
-		"difficulty":     r.cfg.Difficulty,
-		"preview":        r.cfg.Preview != nil,
+	respondOK(c, http.StatusOK, overviewResult{
+		Version:       r.cfg.Version,
+		PacksDir:      r.cfg.Store.Root(),
+		Packs:         len(packs),
+		TokenRequired: strings.TrimSpace(r.cfg.Token) != "",
+		MaxUploadMB:   r.cfg.MaxUploadBytes / (1 << 20),
+		Difficulty:    r.cfg.Difficulty,
+		Preview:       r.cfg.Preview != nil,
 	})
 }
 
 // ───────────────────────── 素材包 ─────────────────────────
+
+type packListResult struct {
+	Packs []editor.PackSummary `json:"packs"`
+}
+
+type createPackRequest struct {
+	ID string `json:"id" doc:"新素材包的目录名" required:"true"`
+}
+
+type deleteResult struct {
+	Deleted string `json:"deleted"`
+}
+
+type validationResult struct {
+	Issues []editor.Issue `json:"issues"`
+	OK     bool           `json:"ok"`
+}
 
 func (r *EditorRouter) handleListPacks(c *gin.Context) {
 	packs, err := r.cfg.Store.List()
@@ -200,13 +227,11 @@ func (r *EditorRouter) handleListPacks(c *gin.Context) {
 		respondEditorErr(c, err)
 		return
 	}
-	respondOK(c, http.StatusOK, gin.H{"packs": packs})
+	respondOK(c, http.StatusOK, packListResult{Packs: packs})
 }
 
 func (r *EditorRouter) handleCreatePack(c *gin.Context) {
-	var req struct {
-		ID string `json:"id"`
-	}
+	var req createPackRequest
 	if !bindJSONBody(c, &req) {
 		return
 	}
@@ -223,7 +248,7 @@ func (r *EditorRouter) handleDeletePack(c *gin.Context) {
 		respondEditorErr(c, err)
 		return
 	}
-	respondOK(c, http.StatusOK, gin.H{"deleted": c.Param("id")})
+	respondOK(c, http.StatusOK, deleteResult{Deleted: c.Param("id")})
 }
 
 func (r *EditorRouter) handleGetPack(c *gin.Context) {
@@ -255,7 +280,7 @@ func (r *EditorRouter) handleValidatePack(c *gin.Context) {
 		respondEditorErr(c, err)
 		return
 	}
-	respondOK(c, http.StatusOK, gin.H{"issues": issues, "ok": len(issues) == 0})
+	respondOK(c, http.StatusOK, validationResult{Issues: issues, OK: len(issues) == 0})
 }
 
 func (r *EditorRouter) handleInspectPack(c *gin.Context) {
@@ -273,13 +298,13 @@ func (r *EditorRouter) handleInspectPack(c *gin.Context) {
 // tag 与 tags 二选一，dimension 只在没有目标时限定随机池，negate 反转目标语义。
 // 作品与角色经伪标签出题，直接写在 tag / tags 里即可。
 type previewRequest struct {
-	Kind       string   `json:"kind"`
-	Difficulty string   `json:"difficulty"`
-	Tag        string   `json:"tag"`
-	Tags       []string `json:"tags"`
-	Match      string   `json:"match"`
-	Negate     bool     `json:"negate"`
-	Dimension  string   `json:"dimension"`
+	Kind       string   `json:"kind" doc:"默认为 random，服务端根据可用素材随机选择题型" enum:"grid,click,random"`
+	Difficulty string   `json:"difficulty" doc:"仅对本次出题生效，省略时沿用服务端配置" enum:"easy,medium,hard"`
+	Tag        string   `json:"tag" doc:"单个标签、作品名或角色名"`
+	Tags       []string `json:"tags" doc:"最多包含 4 个目标，不能与 tag 同时使用"`
+	Match      string   `json:"match" doc:"与 tags 一起使用。any 表示匹配任意一项（默认），all 表示必须全部匹配" enum:"any,all"`
+	Negate     bool     `json:"negate" doc:"设为 true 时出反向题，要求选出或点击不符合条件的部分。须先指定目标"`
+	Dimension  string   `json:"dimension" doc:"从 tag_groups 中指定的分组随机选择目标，不能同时指定具体标签、作品或角色"`
 }
 
 func (r *EditorRouter) handlePreview(c *gin.Context) {
@@ -450,12 +475,20 @@ func (r *EditorRouter) handleGetOriginal(c *gin.Context) {
 }
 
 type cropRequest struct {
-	Source  string `json:"source"`
-	Name    string `json:"name"`
-	X       int    `json:"x"`
-	Y       int    `json:"y"`
-	Size    int    `json:"size"`
-	Quality int    `json:"quality"`
+	Source  string `json:"source" doc:"源图片的文件名" required:"true"`
+	Name    string `json:"name" doc:"裁剪后的文件名" required:"true"`
+	X       int    `json:"x" doc:"裁剪框左上角横坐标，默认 0"`
+	Y       int    `json:"y" doc:"裁剪框左上角纵坐标，默认 0"`
+	Size    int    `json:"size" doc:"正方形裁剪框的边长，单位为像素" required:"true"`
+	Quality int    `json:"quality" doc:"WebP 编码质量，取值为 1–100。省略或超出范围时沿用编辑器配置"`
+}
+
+type cropStateResult struct {
+	Rect *editor.CropRect `json:"rect"`
+}
+
+type resetCropRequest struct {
+	Name string `json:"name" doc:"要还原的文件名" required:"true"`
 }
 
 func (r *EditorRouter) handleCrop(c *gin.Context) {
@@ -489,13 +522,11 @@ func (r *EditorRouter) handleGetCropState(c *gin.Context) {
 		respondEditorErr(c, err)
 		return
 	}
-	respondOK(c, http.StatusOK, gin.H{"rect": rect})
+	respondOK(c, http.StatusOK, cropStateResult{Rect: rect})
 }
 
 func (r *EditorRouter) handleResetCrop(c *gin.Context) {
-	var req struct {
-		Name string `json:"name"`
-	}
+	var req resetCropRequest
 	if !bindJSONBody(c, &req) {
 		return
 	}
@@ -517,7 +548,7 @@ func (r *EditorRouter) handleDeleteFile(c *gin.Context) {
 		respondEditorErr(c, err)
 		return
 	}
-	respondOK(c, http.StatusOK, gin.H{"deleted": name})
+	respondOK(c, http.StatusOK, deleteResult{Deleted: name})
 }
 
 // ───────────────────────── 静态资源 / SPA ─────────────────────────

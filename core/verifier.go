@@ -5,7 +5,7 @@ import (
 )
 
 type GridVerifyRequest struct {
-	ImageIDs []string `json:"image_ids"`
+	ImageIDs []string `json:"image_ids" doc:"所选图片的 image_id 列表，仅限本次会话" required:"true"`
 }
 
 type ClickPoint struct {
@@ -14,7 +14,7 @@ type ClickPoint struct {
 }
 
 type ClickVerifyRequest struct {
-	Points []ClickPoint `json:"points"`
+	Points []ClickPoint `json:"points" doc:"题图上的像素坐标，点数须等于 click.required" required:"true"`
 }
 
 // VerifyResult 是验证码本身的判定结果，与「请求是否可处理」无关。

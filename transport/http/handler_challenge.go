@@ -11,15 +11,15 @@ import (
 )
 
 type challengeRequest struct {
-	Type       string `form:"type"`       // grid / click / random（空值视为 random）
-	Tag        string `form:"tag"`        // 单目标：内容标签、作品名或角色名
-	Work       string `form:"work"`       // 作品域出题（仅 grid）
-	Character  string `form:"character"`  // 角色域出题（仅 grid）
-	Dimension  string `form:"dimension"`  // 维度分组名，限定随机标签池
-	Tags       string `form:"tags"`       // 逗号分隔的多目标复合出题
-	Match      string `form:"match"`      // any / all，tags 的匹配语义
-	Negate     bool   `form:"negate"`     // 反向题
-	Difficulty string `form:"difficulty"` // easy / medium / hard，空值用服务端难度
+	Type       string `form:"type" doc:"默认为 random，服务端根据可用素材随机选择题型" enum:"grid,click,random"`
+	Tag        string `form:"tag" doc:"单个标签、作品名或角色名"`
+	Work       string `form:"work" doc:"按作品出题，仅限 Grid"`
+	Character  string `form:"character" doc:"按角色出题，仅限 Grid"`
+	Dimension  string `form:"dimension" doc:"从 tag_groups 中指定的分组随机选择目标，不能同时指定具体标签、作品或角色"`
+	Tags       string `form:"tags" doc:"用英文逗号分隔多个目标，去重后最多 4 个"`
+	Match      string `form:"match" doc:"与 tags 一起使用。any 表示匹配任意一项（默认），all 表示必须全部匹配" enum:"any,all"`
+	Negate     bool   `form:"negate" doc:"设为 true 时出反向题，要求选出或点击不符合条件的部分。须先指定目标"`
+	Difficulty string `form:"difficulty" doc:"仅对本次出题生效，省略时沿用服务端配置" enum:"easy,medium,hard"`
 }
 
 func (r *Router) handleChallenge(c *gin.Context) {
